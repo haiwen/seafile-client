@@ -18,6 +18,7 @@ RepoItem::RepoItem(const ServerRepo& repo)
 void RepoItem::setRepo(const ServerRepo& repo)
 {
     repo_ = repo;
+    emitDataChanged();
 }
 
 void RepoItem::setLocalRepo(const LocalRepo& repo)

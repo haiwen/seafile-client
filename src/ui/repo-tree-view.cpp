@@ -40,8 +40,6 @@
 
 namespace {
 
-const char *kRepoTreeViewSettingsGroup = "RepoTreeView";
-const char *kRepoTreeViewSettingsExpandedCategories = "expandedCategories";
 const char *kSyncIntervalProperty = "sync-interval";
 
 // A Helper Class to copy file
@@ -88,6 +86,12 @@ RepoTreeView::RepoTreeView(QWidget *parent)
     : QTreeView(parent),
       sync_errors_dialog_(nullptr)
 {
+    QPalette colors = palette();
+    for (auto group : {QPalette::Active, QPalette::Inactive}) {
+        colors.setColor(group, QPalette::Text, QColor("#cdd6f4"));
+        colors.setColor(group, QPalette::PlaceholderText, QColor("#a6adc8"));
+    }
+    setPalette(colors);
     header()->hide();
     createActions();
 
@@ -105,13 +109,6 @@ RepoTreeView::RepoTreeView(QWidget *parent)
     this->setAttribute(Qt::WA_MacShowFocusRect, 0);
 #endif
 
-    loadExpandedCategries();
-    connect(qApp, SIGNAL(aboutToQuit()),
-            this, SLOT(saveExpandedCategries()));
-    connect(seafApplet->accountManager(), SIGNAL(beforeAccountSwitched()),
-            this, SLOT(saveExpandedCategries()));
-    connect(seafApplet->accountManager(), SIGNAL(accountsChanged()),
-            this, SLOT(loadExpandedCategries()));
     connect(seafApplet->settingsManager(), SIGNAL(autoSyncChanged(bool)),
             this, SLOT(update()));
 
@@ -122,27 +119,6 @@ RepoTreeView::RepoTreeView(QWidget *parent)
 
     current_drop_target_ = QModelIndex();
     previous_drop_target_ = QModelIndex();
-}
-
-void RepoTreeView::loadExpandedCategries()
-{
-    Account account = seafApplet->accountManager()->currentAccount();
-    if (!account.isValid()) {
-        return;
-    }
-    expanded_categroies_.clear();
-    QSettings settings;
-    settings.beginGroup(kRepoTreeViewSettingsGroup);
-    QString key = QString(kRepoTreeViewSettingsExpandedCategories) + "-" + account.getSignature();
-    if (settings.contains(key)) {
-        QString cats = settings.value(key, "").toString();
-        QStringList cats_list = cats.split("\t", Qt::SkipEmptyParts);
-        expanded_categroies_ = QSet<QString>(cats_list.begin(), cats_list.end());
-    } else {
-        // Expand "recent updated" on first use
-        expanded_categroies_.insert(tr("Recently Updated"));
-    }
-    settings.endGroup();
 }
 
 void RepoTreeView::contextMenuEvent(QContextMenuEvent *event)
@@ -531,19 +507,16 @@ void RepoTreeView::unsyncRepoImpl(const LocalRepo& repo)
 void RepoTreeView::onItemClicked(const QModelIndex& index)
 {
     QStandardItem *item = getRepoItem(index);
-    if (!item) {
+    if (!item || item->type() != REPO_CATEGORY_TYPE) {
         return;
     }
-    if (item->type() == REPO_ITEM_TYPE) {
-        return;
-    } else {
-        // A repo category item
-        if (isExpanded(index)) {
-            collapse(index);
-        } else {
-            expand(index);
-        }
-    }
+
+    const auto *category = static_cast<RepoCategoryItem *>(item);
+    const CategoryKey key(category->groupId(), category->name());
+    const QString account = seafApplet->accountManager()->currentAccount().getSignature();
+    const bool expanded = !isExpanded(index);
+    category_expansion_[account].insert(key, expanded);
+    setExpanded(index, expanded);
 }
 
 void RepoTreeView::onItemDoubleClicked(const QModelIndex& index)
@@ -693,7 +666,7 @@ bool RepoTreeView::viewportEvent(QEvent *event)
                 return true;
             } else {
                 const QModelIndex parent = top_index.parent();
-                setExpanded(parent, !isExpanded(parent));
+                onItemClicked(parent);
                 return true;
             }
         }
@@ -758,20 +731,6 @@ void RepoTreeView::hideEvent(QHideEvent *event)
     show_detail_action_->setEnabled(false);
 }
 
-void RepoTreeView::saveExpandedCategries()
-{
-    Account account = seafApplet->accountManager()->currentAccount();
-    if (!account.isValid()) {
-        return;
-    }
-    QSettings settings;
-    QStringList cats = expanded_categroies_.values();
-    settings.beginGroup(kRepoTreeViewSettingsGroup);
-    QString key = QString(kRepoTreeViewSettingsExpandedCategories) + "-" + account.getSignature();
-    settings.setValue(key, cats.join("\t"));
-    settings.endGroup();
-}
-
 void RepoTreeView::showEvent(QShowEvent *event)
 {
     updateRepoActions();
@@ -798,60 +757,24 @@ void RepoTreeView::cancelDownload()
     }
 }
 
-void RepoTreeView::expand(const QModelIndex& index, bool remember)
+void RepoTreeView::restoreExpandedCategories()
 {
-    QTreeView::expand(index);
-    if (remember) {
-        QStandardItem *item = getRepoItem(index);
-        if (item->type() == REPO_CATEGORY_TYPE) {
-            expanded_categroies_.insert(item->data(Qt::DisplayRole).toString());
-        }
-    }
-}
+    const QString account = seafApplet->accountManager()->currentAccount().getSignature();
+    const auto choices = category_expansion_.value(account);
+    auto restore = [this, &choices](const QModelIndex& index) {
+        const auto *category = static_cast<RepoCategoryItem *>(getRepoItem(index));
+        const CategoryKey key(category->groupId(), category->name());
+        const bool default_expanded =
+            category->categoryIndex() == RepoTreeModel::CAT_INDEX_MY_REPOS;
+        setExpanded(index, choices.value(key, default_expanded));
+        return category;
+    };
 
-void RepoTreeView::collapse(const QModelIndex& index, bool remember)
-{
-    QTreeView::collapse(index);
-    if (remember) {
-        QStandardItem *item = getRepoItem(index);
-        if (item->type() == REPO_CATEGORY_TYPE) {
-            expanded_categroies_.remove(item->data(Qt::DisplayRole).toString());
-        }
-    }
-}
-
-void RepoTreeView::restoreExpandedCategries()
-{
-    QSortFilterProxyModel *proxy_model =
-        (QSortFilterProxyModel *)(this->model());
-    RepoTreeModel *tree_model = (RepoTreeModel *)(proxy_model->sourceModel());
-
-    for (int i = 0; i < proxy_model->rowCount(); i++) {
-        QModelIndex index = proxy_model->index(i, 0);
-        QString category = proxy_model->data(index).toString();
-        if (expanded_categroies_.contains(category)) {
-            expand(index, false);
-        } else {
-            collapse(index, false);
-        }
-
-        QStandardItem *item =
-            tree_model->itemFromIndex(proxy_model->mapToSource(index));
-
-        // We need to go one level down if this item is the groups root.
-        if (item->type() == REPO_CATEGORY_TYPE &&
-            ((RepoCategoryItem *)item)->isGroupsRoot()) {
-            for (int j = 0; j < item->rowCount(); j++) {
-                RepoCategoryItem *category_item =
-                    (RepoCategoryItem *)(item->child(j));
-                QModelIndex index = proxy_model->mapFromSource(
-                    tree_model->indexFromItem(category_item));
-                QString category = proxy_model->data(index).toString();
-                if (expanded_categroies_.contains(category)) {
-                    expand(index, false);
-                } else {
-                    collapse(index, false);
-                }
+    for (int row = 0; row < model()->rowCount(); ++row) {
+        const QModelIndex index = model()->index(row, 0);
+        if (restore(index)->isGroupsRoot()) {
+            for (int group = 0; group < model()->rowCount(index); ++group) {
+                restore(model()->index(group, 0, index));
             }
         }
     }

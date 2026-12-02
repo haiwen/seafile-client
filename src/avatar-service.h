@@ -55,8 +55,6 @@ private:
 
     QString avatars_dir_;
 
-    QImage image_;
-
     QHash<QString, QImage> cache_;
 
     PendingAvatarRequestQueue *queue_;

@@ -515,12 +515,12 @@ bool FileBrowserDialog::eventFilter(QObject *obj, QEvent *event)
     } else if (obj == refresh_button_) {
         if (event->type() == QEvent::Enter) {
             refresh_button_->setStyleSheet("FileBrowserDialog QToolButton#refreshButton {"
-                                          "background: #DFDFDF; padding: 3px;"
+                                          "background: palette(button); padding: 3px;"
                                           "margin-right: 12px; border-radius: 2px;}");
             return true;
         } else if (event->type() == QEvent::Leave) {
             refresh_button_->setStyleSheet("FileBrowserDialog QToolButton#refreshButton {"
-                                          "background: #F5F5F7; padding: 0px;"
+                                          "background: palette(window); padding: 0px;"
                                           "margin-right: 15px;}");
             return true;
         }
@@ -653,7 +653,7 @@ void FileBrowserDialog::createLoadingFailedView()
 {
     loading_failed_view_ = new QLabel;
     loading_failed_view_->setObjectName(kLoadingFailedLabelName);
-    QString link = QString("<a style=\"color:#777\" href=\"#\">%1</a>").arg(tr("retry"));
+    QString link = QString("<a href=\"#\">%1</a>").arg(tr("retry"));
     QString label_text = tr("Failed to get files information<br/>"
                             "Please %1").arg(link);
     loading_failed_view_->setText(label_text);
@@ -668,7 +668,7 @@ void FileBrowserDialog::createEmptyView()
     empty_view_ = new QLabel(this);
     empty_view_->setText(tr("This folder is empty."));
     empty_view_->setAlignment(Qt::AlignCenter);
-    empty_view_->setStyleSheet("background-color: white;");
+    empty_view_->setStyleSheet("background-color: palette(base);");
 }
 
 void FileBrowserDialog::onDirentClicked(const SeafDirent& dirent)
@@ -1684,7 +1684,7 @@ void FileBrowserDialog::fixUploadButtonStyle(bool highlighted)
 {
     if (highlighted) {
         upload_button_->setStyleSheet("FileBrowserDialog QToolButton#uploadButton {"
-                                      "background: #DFDFDF; padding: 3px;"
+                                      "background: palette(button); padding: 3px;"
                                       "margin-left: 12px; border-radius: 2px;}");
     } else {
         // XX: underMouse() return true even if the upload button is not under mouse!
@@ -1693,7 +1693,7 @@ void FileBrowserDialog::fixUploadButtonStyle(bool highlighted)
         //     return;
         // }
         upload_button_->setStyleSheet("FileBrowserDialog QToolButton#uploadButton {"
-                                      "background: #F5F5F7; padding: 0px;"
+                                      "background: palette(window); padding: 0px;"
                                       "margin-left: 15px;}");
     }
 }

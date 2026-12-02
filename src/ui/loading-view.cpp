@@ -29,8 +29,8 @@ void LoadingView::hideEvent(QHideEvent *event)
 void LoadingView::setQssStyleForTab()
 {
     static const char *kLoadingViewQss = "border: 0; margin: 0;"
-                                         "border-top: 1px solid #DCDCDE;"
-                                         "background-color: #F5F5F7;";
+                                         "border-top: 1px solid palette(mid);"
+                                         "background-color: palette(base);";
 
     setStyleSheet(kLoadingViewQss);
 }

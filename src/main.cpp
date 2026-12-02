@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QStyleHints>
 #include <QCommandLineParser>
 #include <QMessageBox>
 #include <QWidget>
@@ -22,6 +23,7 @@
 #endif
 #if defined(Q_OS_MACOS)
 #include "application.h"
+#include "utils/utils-mac.h"
 #endif
 
 #define APPNAME "seafile-applet"
@@ -137,6 +139,14 @@ int main(int argc, char *argv[])
 
     // Apply hidpi support
     setupHIDPIFix();
+    QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+#if defined(HAVE_SHIBBOLETH_SUPPORT) && !defined(SEAFILE_USE_WEBKIT) && QT_VERSION < QT_VERSION_CHECK(6, 7, 0)
+    // Older WebEngine versions configure dark rendering at startup. Their
+    // refreshed native form controls can lose their outlines on dark pages.
+    qputenv("QTWEBENGINE_CHROMIUM_FLAGS",
+            "--force-dark-mode --blink-settings=forceDarkModeEnabled=true "
+            "--disable-features=FormControlsRefresh " + qgetenv("QTWEBENGINE_CHROMIUM_FLAGS"));
+#endif
 
 #if defined(Q_OS_WIN32)
     // When the user start seafile applet from the windows "Start" menu, the
@@ -167,7 +177,15 @@ int main(int argc, char *argv[])
     I18NHelper::getInstance()->init();
 
     // initialize style settings
-    app.setStyle(new SeafileProxyStyle());
+#if defined(Q_OS_MACOS)
+    utils::mac::useDarkAppearance();
+#endif
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    app.styleHints()->setColorScheme(Qt::ColorScheme::Dark);
+#endif
+    auto *style = new SeafileProxyStyle;
+    app.setStyle(style);
+    app.setPalette(style->standardPalette());
 
     // start applet
     SeafileApplet mApplet;
@@ -191,6 +209,11 @@ int main(int argc, char *argv[])
     // init qtawesome component
     awesome = new QtAwesome(qApp);
     awesome->initFontAwesome();
+    const QPalette palette = app.palette();
+    awesome->setDefaultOption("color", palette.buttonText().color());
+    awesome->setDefaultOption("color-disabled", palette.color(QPalette::Disabled, QPalette::ButtonText));
+    awesome->setDefaultOption("color-active", palette.link().color());
+    awesome->setDefaultOption("color-selected", palette.highlightedText().color());
 
     seafApplet->start();
 

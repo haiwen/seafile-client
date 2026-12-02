@@ -54,22 +54,10 @@ const int kMarginBetweenAvatarAndNick = 10;
 const int kMarginBetweenNickAndOperation = 10;
 const int kVerticalMarginBetweenNickAndDesc = 3;
 
-const char *kNickColor = "#D8AC8F";
-const char *kNickColorHighlighted = "#D8AC8F";
-const char *kOperationColor = "white";
-const char *kOperRectFillColor = "#D8AC8F";
-const char *kRepoNameColor = "#D8AC8F";
-const char *kRepoNameColorHighlighted = "#D8AC8F";
-const char *kDescriptionColor = "#3F3F3F";
-const char *kDescriptionColorHighlighted = "#544D49";
-
 const int kNickFontSize = 16;
 const int kOperationFontSize = 13;
 const int kDescriptionFontSize = 13;
 const int kDescriptionHeight = 30;
-
-const char *kEventItemBackgroundColor = "white";
-const char *kEventItemBackgroundColorHighlighted = "#F9E0C7";
 
 const int kTimeWidth = 100;
 const int kTimeHeight = 30;
@@ -77,19 +65,12 @@ const int kTimeFontSize = 13;
 
 const int kRepoNameWidth = 80;
 
-const char *kTimeColor = "#959595";
-const char *kTimeColorHighlighted = "#9D9B9A";
-
 const int kMarginBetweenNickAndTime = 10;
 const int kMarginBetweenOperationAndTime = 10;
 
 const int kMarginBetweenRepoNameAndDesc = 10;
 
-
-const char *kItemBottomBorderColor = "#EEE";
-
 } // namespace
-
 
 
 EventItem::EventItem(const SeafEvent& event)
@@ -106,8 +87,6 @@ void EventItemDelegate::paint(QPainter *painter,
                               const QStyleOptionViewItem& option,
                               const QModelIndex& index) const
 {
-    QBrush backBrush;
-    bool selected = false;
 
     EventItem *item = getItem(index);
     if (!item) {
@@ -118,16 +97,10 @@ void EventItemDelegate::paint(QPainter *painter,
     QString operation_text = event.op_desc;
     QString time_text = translateCommitTime(event.timestamp);
 
-    if (option.state & (QStyle::State_HasFocus | QStyle::State_Selected)) {
-        backBrush = QColor(kEventItemBackgroundColorHighlighted);
-        selected = true;
-
-    } else {
-        backBrush = QColor(kEventItemBackgroundColor);
-    }
+    const bool selected = option.state & (QStyle::State_HasFocus | QStyle::State_Selected);
 
     painter->save();
-    painter->fillRect(option.rect, backBrush);
+    painter->fillRect(option.rect, selected ? option.palette.highlight() : option.palette.base());
     painter->restore();
     painter->setRenderHint(QPainter::Antialiasing);
     // get the device pixel radio from current painter device
@@ -135,13 +108,10 @@ void EventItemDelegate::paint(QPainter *painter,
     scale_factor = globalDevicePixelRatio();
 
     // paint avatar
-    QImage avatar;
-    if (!event.anonymous) {
-        avatar = AvatarService::instance()->getAvatar(event.author);
-    }
+    const QImage avatar = event.anonymous ? QImage(":/images/account@2x.png")
+                                          : AvatarService::instance()->getAvatar(event.author);
 
     QRect actualRect(0, 0, kAvatarWidth * scale_factor , kAvatarHeight * scale_factor);
-    avatar.scaled(actualRect.size());
     QImage masked_image(actualRect.size(), QImage::Format_ARGB32_Premultiplied);
     masked_image.fill(Qt::transparent);
     QPainter mask_painter;
@@ -189,7 +159,7 @@ void EventItemDelegate::paint(QPainter *painter,
     QPoint nick_pos = avatar_pos + QPoint(kAvatarWidth + kMarginBetweenAvatarAndNick, 0);
     QRect nick_rect(nick_pos, QSize(nick_width, kNickHeight));
     painter->save();
-    painter->setPen(QColor(selected ? kNickColorHighlighted : kNickColor));
+    painter->setPen(option.palette.link().color());
     painter->setFont(nick_font);
     painter->drawText(nick_rect,
                       Qt::AlignLeft | Qt::AlignTop,
@@ -204,9 +174,9 @@ void EventItemDelegate::paint(QPainter *painter,
         painter->save();
         QPainterPath path;
         path.addRoundedRect(operation_rect, kRadius, kRadius);
-        painter->fillPath(path, QColor(kOperRectFillColor));
+        painter->fillPath(path, option.palette.button());
 
-        painter->setPen(QColor(kOperationColor));
+        painter->setPen(option.palette.buttonText().color());
         painter->setFont(operation_font);
         painter->drawText(operation_rect,
                     Qt::AlignCenter,
@@ -219,7 +189,7 @@ void EventItemDelegate::paint(QPainter *painter,
     painter->save();
     QPoint time_pos = option.rect.topRight() + QPoint(-time_width - kPadding - kMarginRight, kMarginTop + kPadding);
     QRect time_rect(time_pos, QSize(time_width, kTimeHeight));
-    painter->setPen(QColor(selected ? kTimeColorHighlighted : kTimeColor));
+    painter->setPen(option.palette.color(selected ? QPalette::HighlightedText : QPalette::PlaceholderText));
     painter->setFont(time_font);
 
     painter->drawText(time_rect,
@@ -247,7 +217,7 @@ void EventItemDelegate::paint(QPainter *painter,
 
     QRect event_desc_rect(event_desc_pos, QSize(desc_width, desc_height));
     painter->setFont(desc_font);
-    painter->setPen(QColor(selected ? kDescriptionColorHighlighted : kDescriptionColor));
+    painter->setPen(option.palette.color(selected ? QPalette::HighlightedText : QPalette::Text));
 
     desc.replace(QChar('\n'), QChar(' '));
     painter->drawText(event_desc_rect,
@@ -272,7 +242,7 @@ void EventItemDelegate::paint(QPainter *painter,
 
     QRect event_repo_name_rect(event_repo_name_pos, QSize(repo_name_width, kNickHeight));
     painter->setFont(repo_name_font);
-    painter->setPen(QColor(selected ? kRepoNameColorHighlighted : kRepoNameColor));
+    painter->setPen(option.palette.link().color());
     painter->drawText(
         event_repo_name_rect,
         Qt::AlignRight | Qt::AlignTop | Qt::TextSingleLine,
@@ -291,7 +261,7 @@ void EventItemDelegate::paint(QPainter *painter,
     // }
 
     painter->save();
-    painter->setPen(QPen(QColor(kItemBottomBorderColor), 1, Qt::SolidLine));
+    painter->setPen(QPen(option.palette.mid(), 1, Qt::SolidLine));
     QPoint left = option.rect.bottomLeft();
     left.setY(left.y() + 1);
     QPoint right = option.rect.bottomRight();

@@ -663,6 +663,10 @@ void GetAvatarRequest::requestSuccess(QNetworkReply& reply)
         mtime_ = new_mtime;
     }
 
+    if (json_is_true(json_object_get(json.data(), "is_default"))) {
+        emit success(QImage(":/images/account@2x.png"));
+        return;
+    }
     if (!avatar_url) {
         qWarning("GetAvatarRequest: no 'url' value in response\n");
         emit failed(ApiError::fromJsonError());

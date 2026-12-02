@@ -21,6 +21,18 @@ const int kCheckPendingInterval = 1000; // 1s
 const char *kAvatarsDirName = "avatars";
 const qint64 kExpireTimeIntevalMsec = 300 * 1000; // 5min
 
+// Older profiles may already have the server's stock portrait on disk.
+QImage displayAvatar(const QImage& image)
+{
+    static const QImage serverDefault =
+        QImage(":/avatars/legacy-server-default.png").convertToFormat(QImage::Format_ARGB32);
+    if (image.size() == serverDefault.size() &&
+        image.convertToFormat(QImage::Format_ARGB32) == serverDefault) {
+        return QImage(":/images/account@2x.png");
+    }
+    return image;
+}
+
 bool loadTimeStampCB(sqlite3_stmt *stmt, void* data)
 {
     qint64* mtime = reinterpret_cast<qint64*>(data);
@@ -216,7 +228,7 @@ QImage AvatarService::loadAvatarFromLocal(const QString& email)
 
     QImage ret;
     if (avatarFileExists(email)) {
-        ret = QImage(getAvatarFilePath(email));
+        ret = displayAvatar(QImage(getAvatarFilePath(email)));
         cache_[email] = ret;
     }
 
@@ -284,9 +296,8 @@ void AvatarService::onGetAvatarSuccess(const QImage& img)
         return;
     }
 
-    image_ = img;
-
-    cache_[email] = img;
+    const QImage avatar = displayAvatar(img);
+    cache_[email] = avatar;
 
     // save image to avatars/ folder
     QString path = avatarPathForEmail(get_avatar_req_->account(), email);
@@ -308,7 +319,7 @@ void AvatarService::onGetAvatarSuccess(const QImage& img)
         sqlite3_free(zql);
     }
 
-    emit avatarUpdated(email, img);
+    emit avatarUpdated(email, avatar);
 
     get_avatar_req_->deleteLater();
     get_avatar_req_ = NULL;
@@ -344,7 +355,7 @@ QImage AvatarService::getAvatar(const QString& email)
         }
     }
     if (img.isNull()) {
-        return QImage(":/images/account.png");
+        return QImage(":/images/account@2x.png");
     } else {
         return img;
     }

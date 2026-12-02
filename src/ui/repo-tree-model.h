@@ -2,6 +2,7 @@
 #define SEAFILE_CLIENT_REPO_TREE_MODEL_H
 
 #include <vector>
+#include <QCollator>
 #include <QStandardItemModel>
 #include <QSortFilterProxyModel>
 #include <QModelIndex>
@@ -45,11 +46,6 @@ public:
         CAT_INDEX_PUBLIC_REPOS,
         CAT_INDEX_GROUP_REPOS,
         CAT_INDEX_SYNCED_REPOS,
-    };
-
-    enum RepoSortOrders {
-        SORT_BY_LAST_UPDATED = 0,
-        SORT_BY_NAME         = 1,
     };
 
     RepoTreeModel(QObject *parent=0);
@@ -132,6 +128,7 @@ private slots:
 
 private:
     bool has_filter_;
+    QCollator name_collator_;
 };
 
 #endif // SEAFILE_CLIENT_REPO_TREE_MODEL_H

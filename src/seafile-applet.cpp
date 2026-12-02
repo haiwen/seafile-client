@@ -360,7 +360,7 @@ void SeafileApplet::onDaemonStarted()
 
     started_ = true;
 
-    if (configurator_->firstUse() || !settings_mgr_->hideMainWindowWhenStarted()) {
+    if (!settings_mgr_->hideMainWindowWhenStarted()) {
         main_win_->showWindow();
     }
 

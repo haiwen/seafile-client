@@ -70,7 +70,5 @@ void SearchBar::onTextChanged(const QString& text)
 void SearchBar::setPlaceholderText(const QString& text)
 {
     placeholder_label_->setText(text);
-    placeholder_label_->setStyleSheet("QLabel { font-size: 13px;"
-                                              " color: #AAAAAA; }");
     placeholder_label_->show();
 }

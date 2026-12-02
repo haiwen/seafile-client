@@ -2,7 +2,8 @@
 #include <iostream>
 #include <QLabel>
 #include <QPaintEvent>
-#include <QStylePainter>
+#include <QPainter>
+#include <QStyleOption>
 #include <QPixmap>
 #include <QIcon>
 #include <QStackedLayout>
@@ -16,12 +17,8 @@ namespace {
 
 const int kTabIconSize = 24;
 
-const char *kTabsBackgroundColor = "white";
-const char *kSelectedTabBorderBottomColor = "#D58747";
-const char *kBorderColor = "#DCDCDE";
-//const int kSelectedTabBorderBottomWidth = 3;
-const int kSelectedTabBorderBottomHeightAlpha = 2;
-const int kSelectedTabBorderBottomWidthAlpha = 20;
+const int kIndicatorHeight = 2;
+const int kIndicatorWidth = 20;
 
 } // namespace
 
@@ -41,57 +38,28 @@ void SeafileTabBar::addTab(const QString& text,
     highlighted_icons_.push_back(highlighted_icon);
 }
 
-void SeafileTabBar::paintEvent(QPaintEvent *event)
+void SeafileTabBar::paintEvent(QPaintEvent *)
 {
-    QStylePainter p(this);
-    QPainter painter;
-    painter.begin(this);
+    QPainter painter(this);
+    QStyleOption option;
+    option.initFrom(this);
+    style()->drawPrimitive(QStyle::PE_Widget, &option, &painter, this);
 
-    for (int index = 0, total = count(); index < total; index++) {
-        QRect rect = tabRect(index);
-        rect.adjust(0, 0, 0, 12);
+    for (int index = 0; index < count(); ++index) {
+        const QRect tab = tabRect(index).adjusted(0, 0, 0, 12);
+        const int x = tab.x() + (tab.width() - kTabIconSize) / 2;
+        const int y = tab.y() + (tab.height() - kTabIconSize) / 2 + 2;
+        const QRect iconRect(x, y, kTabIconSize, kTabIconSize);
+        QIcon icon(currentIndex() == index ? highlighted_icons_[index] : icons_[index]);
+        icon.paint(&painter, iconRect);
 
-        // QStyleOptionTabV3 tab;
-        // initStyleOption(&tab, index);
-
-        // Draw the tab background
-        painter.fillRect(rect, QColor(kTabsBackgroundColor));
-
-        // Draw the tab icon in the center
-        QPoint top_left;
-        top_left.setX(rect.topLeft().x() + ((rect.width() - kTabIconSize) / 2));
-        top_left.setY(rect.topLeft().y() + ((rect.height() - kTabIconSize) / 2) + 2);
-
-        QIcon icon(currentIndex() == index ? highlighted_icons_[index]
-                                           : icons_[index]);
-        QRect icon_rect(top_left, QSize(kTabIconSize, kTabIconSize));
-        QPixmap icon_pixmap(icon.pixmap(QSize(kTabIconSize, kTabIconSize)));
-        painter.drawPixmap(icon_rect, icon_pixmap);
-
-        // int indicator_width = count() * rect.width() / 8;
-
-        // Draw the selected tab indicator
         if (currentIndex() == index) {
-            // top_left.setX(rect.bottomLeft().x() + (rect.width() / 2) - (indicator_width / 2));
-            top_left.setX(rect.bottomLeft().x() + (rect.width() / 2) -
-                          (kSelectedTabBorderBottomWidthAlpha / 2));
-            // top_left.setY(rect.bottomLeft().y() - kSelectedTabBorderBottomHeightAlpha + 1);
-            top_left.setY(rect.topLeft().y() + ((rect.height() - kTabIconSize) / 2) +
-                          + 2 + kTabIconSize + 4);
-            QRect border_bottom_rect(top_left, QSize(kSelectedTabBorderBottomWidthAlpha,
-                                                     kSelectedTabBorderBottomHeightAlpha));
-            painter.fillRect(border_bottom_rect, QColor(kSelectedTabBorderBottomColor));
+            painter.fillRect(tab.x() + (tab.width() - kIndicatorWidth) / 2,
+                             iconRect.bottom() + 5, kIndicatorWidth, kIndicatorHeight,
+                             palette().windowText());
         }
     }
-
-    // draw border
-    QPen borderPen(QColor(kBorderColor), 1);
-    painter.save();
-    painter.setPen(borderPen);
-    painter.drawLine(rect().topLeft(), rect().topRight());
-    painter.restore();
 }
-
 
 SeafileTabWidget::SeafileTabWidget(QWidget *parent)
     : QWidget(parent)

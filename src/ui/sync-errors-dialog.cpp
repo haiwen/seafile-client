@@ -175,6 +175,7 @@ SyncErrorsTableView::SyncErrorsTableView(QWidget *parent)
 
     setGridStyle(Qt::NoPen);
     setShowGrid(false);
+    setAlternatingRowColors(true);
     setContentsMargins(0, 0, 0, 0);
     setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Maximum);
 

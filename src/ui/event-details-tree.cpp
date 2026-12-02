@@ -21,8 +21,6 @@ const int kFileNameWidth = 260;
 
 const int kFileNameFontSize = 14;
 
-const char *kFileItemBackgroundColor = "white";
-const char *kFileItemBackgroundColorHighlighted = "#F9E0C7";
 } // anonymous namespace
 
 /**
@@ -33,19 +31,11 @@ const char *kFileItemBackgroundColorHighlighted = "#F9E0C7";
 void EventDetailsFileItemDelegate::paint(QPainter *painter,
                                          const QStyleOptionViewItem &option,
                                          const QModelIndex &index) const {
-    QBrush backBrush;
-    bool selected = false;
 
-    if (option.state & (QStyle::State_HasFocus | QStyle::State_Selected)) {
-        backBrush = QColor(kFileItemBackgroundColorHighlighted);
-        selected = true;
-
-    } else {
-        backBrush = QColor(kFileItemBackgroundColor);
-    }
+    const bool selected = option.state & (QStyle::State_HasFocus | QStyle::State_Selected);
 
     painter->save();
-    painter->fillRect(option.rect, backBrush);
+    painter->fillRect(option.rect, selected ? option.palette.highlight() : option.palette.base());
     painter->restore();
 
     if (!index.isValid())
@@ -79,7 +69,7 @@ void EventDetailsFileItemDelegate::paint(QPainter *painter,
     painter->save();
     QPoint file_name_pos = option.rect.topLeft() + QPoint(kMarginLeft + kFileIconHeight + kPadding, 0);
     QRect file_name_rect(file_name_pos, QSize(file_path_width, height));
-    painter->setPen(QColor(item->etype_color()));
+    painter->setPen(selected ? option.palette.highlightedText().color() : QColor(item->etype_color()));
     painter->setFont(changeFontSize(painter->font(), kFileNameFontSize));
 
     painter->drawText(file_name_rect,
@@ -133,17 +123,17 @@ QIcon EventDetailsFileItem::etype_icon() const
 {
     switch(etype_) {
       case FILE_ADDED:
-        return awesome->icon(icon_plus, QColor("#6CC644"));
+        return awesome->icon(icon_plus, QColor(etype_color()));
       case FILE_DELETED:
-        return awesome->icon(icon_minus, QColor("#BD2C00"));
+        return awesome->icon(icon_minus, QColor(etype_color()));
       case FILE_MODIFIED:
-        return awesome->icon(icon_pencil, QColor("#D0B44C"));
+        return awesome->icon(icon_pencil, QColor(etype_color()));
       case FILE_RENAMED:
-        return awesome->icon(icon_arrow_right, QColor("#677A85"));
+        return awesome->icon(icon_arrow_right, QColor(etype_color()));
       case DIR_ADDED:
-        return awesome->icon(icon_plus, QColor("#6CC644"));
+        return awesome->icon(icon_plus, QColor(etype_color()));
       case DIR_DELETED:
-        return awesome->icon(icon_minus, QColor("#BD2C00"));
+        return awesome->icon(icon_minus, QColor(etype_color()));
     };
 }
 
@@ -151,17 +141,17 @@ const char* EventDetailsFileItem::etype_color() const
 {
     switch(etype_) {
       case FILE_ADDED:
-        return "#6CC644";
+        return "#99d982";
       case FILE_DELETED:
-        return "#BD2C00";
+        return "#ff9187";
       case FILE_MODIFIED:
         return "#D0B44C";
       case FILE_RENAMED:
-        return "#677A85";
+        return "#a8cadd";
       case DIR_ADDED:
-        return "#6CC644";
+        return "#99d982";
       case DIR_DELETED:
-        return "#BD2C00";
+        return "#ff9187";
     };
 }
 

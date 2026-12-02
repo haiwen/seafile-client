@@ -76,7 +76,7 @@ void RepoDetailDialog::updateRepoStatus()
     seafApplet->rpcClient()->getLocalRepo(repo_.id, &r);
     if (r.isValid()) {
         if (r.sync_state == LocalRepo::SYNC_STATE_ERROR) {
-            text = "<p style='color:red'>" + tr("Error: ") + r.sync_error_str + "</p>";
+            text = "<p style='color:#ff9187'>" + tr("Error: ") + r.sync_error_str + "</p>";
         } else {
             text = r.sync_state_str;
             if (r.sync_state == LocalRepo::SYNC_STATE_ING) {

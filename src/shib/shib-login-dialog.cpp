@@ -1,8 +1,10 @@
 #include <QtGui>
 #if defined(SEAFILE_USE_WEBKIT)
   #include <QWebView>
+  #include <QWebSettings>
 #else
   #include <QWebEngineView>
+  #include <QWebEngineSettings>
   #include <QWebEnginePage>
   #include <QWebEngineProfile>
   #include <QWebEngineCookieStore>
@@ -56,6 +58,14 @@ ShibLoginDialog::ShibLoginDialog(const QUrl& url,
 
 #if defined(SEAFILE_USE_WEBKIT)
     webview_ = new QWebView;
+    webview_->page()->setPalette(palette());
+    const QByteArray css = QString("html, body, input, select, textarea, button { "
+                                   "background-color: %1 !important; color: %2 !important; } "
+                                   "a { color: %3 !important; }")
+                               .arg(palette().base().color().name(), palette().text().color().name(),
+                                    palette().link().color().name()).toUtf8();
+    webview_->settings()->setUserStyleSheetUrl(
+        QUrl::fromEncoded("data:text/css;base64," + css.toBase64()));
     CustomCookieJar *jar = new CustomCookieJar(this);
     QNetworkAccessManager *mgr = webview_->page()->networkAccessManager();
     NetworkManager::instance()->addWatch(mgr);
@@ -72,6 +82,10 @@ ShibLoginDialog::ShibLoginDialog(const QUrl& url,
     web_engine_profile_ = new QWebEngineProfile();
     web_engine_page_ = new QWebEnginePage(web_engine_profile_);
 
+    web_engine_page_->setBackgroundColor(palette().base().color());
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+    web_engine_page_->settings()->setAttribute(QWebEngineSettings::ForceDarkMode, true);
+#endif
     webview_->setPage(web_engine_page_);
     QWebEngineCookieStore *jar = webview_->page()->profile()->cookieStore();
     connect(jar, SIGNAL(cookieAdded(const QNetworkCookie&)),

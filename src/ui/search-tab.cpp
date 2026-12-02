@@ -111,7 +111,7 @@ void SearchTab::createLoadingFailedView()
     loading_failed_text_ = new QLabel;
     loading_failed_text_->setObjectName(kLoadingFailedLabelName);
     loading_failed_text_->setAlignment(Qt::AlignCenter);
-    QString link = QString("<a style=\"color:#777\" href=\"#\">%1</a>").arg(tr("retry"));
+    QString link = QString("<a href=\"#\">%1</a>").arg(tr("retry"));
     QString label_text = tr("Failed to search<br/>"
                             "Please %1").arg(link);
     loading_failed_text_->setText(label_text);

@@ -17,7 +17,6 @@
 #include "rpc/rpc-client.h"
 #include "rpc/clone-task.h"
 #include "repo-service.h"
-#include "settings-mgr.h"
 
 #include "repo-item.h"
 #include "repo-tree-view.h"
@@ -90,7 +89,7 @@ void RepoTreeModel::initialize()
     appendRow(synced_repos_category_);
 
     if (tree_view_) {
-        tree_view_->restoreExpandedCategries();
+        tree_view_->restoreExpandedCategories();
     }
 }
 
@@ -179,9 +178,7 @@ void RepoTreeModel::setRepos(const std::vector<ServerRepo>& repos)
     }
 
     QList<ServerRepo> list = map.values();
-    // sort all repos by timestamp
-    // use std::sort for qt containers will force additional copy.
-    // anyway, we can use qt's alternative qSort for it
+    // Select the ten most recently updated libraries before the proxy orders them by name.
     std::stable_sort(list.begin(), list.end(), compareRepoByTimestamp);
 
     n = qMin(list.size(), kMaxRecentUpdatedRepos);
@@ -532,6 +529,7 @@ RepoFilterProxyModel::RepoFilterProxyModel(QObject *parent)
     : QSortFilterProxyModel(parent),
       has_filter_(false)
 {
+    name_collator_.setCaseSensitivity(Qt::CaseInsensitive);
 }
 
 void RepoFilterProxyModel::setSourceModel(QAbstractItemModel *source_model)
@@ -580,10 +578,6 @@ void RepoFilterProxyModel::setFilterText(const QString& text)
 #endif
 }
 
-// void RepoFilterProxyModel::sort()
-// {
-// }
-
 bool RepoFilterProxyModel::lessThan(const QModelIndex &left,
                                     const QModelIndex &right) const
 {
@@ -614,28 +608,12 @@ bool RepoFilterProxyModel::lessThan(const QModelIndex &left,
                 return cat_l < cat_r;
             }
         }
-    } else {
-        // repos
-        RepoItem *cl = (RepoItem *)item_l;
-        RepoItem *cr = (RepoItem *)item_r;
-        int order = seafApplet->settingsManager()->repoSortOrder();
-
-        if (order == RepoTreeModel::SORT_BY_NAME) {
-            if (cl->repo().name != cr->repo().name) {
-                return cl->repo().name < cr->repo().name;
-            } else {
-                return cl->repo().mtime > cr->repo().mtime;
-            }
-        } else {
-            if (cl->repo().mtime != cr->repo().mtime) {
-                return cl->repo().mtime > cr->repo().mtime;
-            } else {
-                return cl->repo().name < cr->repo().name;
-            }
-        }
     }
 
-    return false;
+    const ServerRepo& left_repo = static_cast<RepoItem *>(item_l)->repo();
+    const ServerRepo& right_repo = static_cast<RepoItem *>(item_r)->repo();
+    const int by_name = name_collator_.compare(left_repo.name, right_repo.name);
+    return by_name == 0 ? left_repo.id < right_repo.id : by_name < 0;
 }
 
 Qt::ItemFlags RepoFilterProxyModel::flags(const QModelIndex& index) const

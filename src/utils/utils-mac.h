@@ -21,6 +21,7 @@ bool isOSXMavericksOrGreater();
 bool isOSXMountainLionOrGreater();
 bool isOSXLionOrGreater();
 
+void useDarkAppearance();
 void setDockIconStyle(bool hidden);
 void orderFrontRegardless(unsigned long long win_id, bool force = false);
 bool get_auto_start();

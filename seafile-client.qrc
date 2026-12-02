@@ -5,6 +5,7 @@
     <file>images/seafile-32.png</file>
     <file>images/account.png</file>
     <file>images/account@2x.png</file>
+    <file alias="avatars/legacy-server-default.png">images/account-256.png</file>
     <file>images/folder.png</file>
     <file>images/loading-spinner.gif</file>
     <file>images/daemon_up.png</file>
@@ -216,11 +217,8 @@
     <file>images/toolbar/refresh-new@2x.png</file>
     <file>images/toolbar/refresh-orange.png</file>
     <file>images/toolbar/refresh-orange@2x.png</file>
-    <file>images/toolbar/sorts-orange.png</file>
-    <file>images/toolbar/sorts-orange@2x.png</file>
-    <file>images/toolbar/sorts.png</file>
-    <file>images/toolbar/sorts@2x.png</file>
     <file>qt.css</file>
+    <file>qt-linux.css</file>
     <file>qt-win.css</file>
     <file>qt-mac.css</file>
     <file>i18n/seafile_ca.qm</file>

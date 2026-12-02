@@ -87,7 +87,7 @@ void StarredFilesTab::createLoadingFailedView()
 
     QLabel *label = new QLabel;
     label->setObjectName(kLoadingFaieldLabelName);
-    QString link = QString("<a style=\"color:#777\" href=\"#\">%1</a>").arg(tr("retry"));
+    QString link = QString("<a href=\"#\">%1</a>").arg(tr("retry"));
     QString label_text = tr("Failed to get starred files information<br/>"
                             "Please %1").arg(link);
     label->setText(label_text);

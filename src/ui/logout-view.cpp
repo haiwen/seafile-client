@@ -29,8 +29,8 @@ LogoutView::LogoutView(QWidget *parent)
 void LogoutView::setQssStyleForTab()
 {
     static const char *kLogoutViewQss = "border: 0; margin: 0;"
-                              "border-top: 1px solid #DCDCDE;"
-                              "background-color: #F5F5F7;";
+                              "border-top: 1px solid palette(mid);"
+                              "background-color: palette(base);";
 
     setStyleSheet(kLogoutViewQss);
 }
@@ -40,7 +40,7 @@ void LogoutView::onAccountChanged()
     // disconnect current signal
     disconnect(label_, SIGNAL(linkActivated(const QString&)), 0, 0);
 
-    QString link = QString("<a style=\"color:#777\" href=\"#\">%1</a>");
+    QString link = QString("<a href=\"#\">%1</a>");
 
     if (seafApplet->accountManager()->hasAccount()) {
         connect(label_, SIGNAL(linkActivated(const QString&)),

@@ -1,9 +1,69 @@
+QToolTip {
+    color: palette(text);
+    background: palette(button);
+    border: 1px solid palette(midlight);
+    padding: 3px 5px;
+}
+
+QMenu, QComboBox QAbstractItemView {
+    color: palette(text);
+    background: palette(base);
+    border: 1px solid palette(midlight);
+}
+
+QMenu::item:selected {
+    color: palette(highlighted-text);
+    background: palette(highlight);
+}
+
+QMenu::item:disabled {
+    color: #88929e;
+}
+
+QCheckBox::indicator {
+    width: 14px;
+    height: 14px;
+    border: 1px solid #75818e;
+    border-radius: 2px;
+    background: palette(base);
+}
+
+QCheckBox::indicator:checked, QCheckBox::indicator:indeterminate {
+    background: palette(highlight);
+    border-color: palette(link);
+}
+
+QCheckBox::indicator:checked {
+    image: url(:/images/account-checked.png);
+}
+
+QCheckBox::indicator:indeterminate {
+    image: url(:/images/minus-gray.png);
+}
+
+QCheckBox::indicator:hover, QCheckBox::indicator:focus {
+    border-color: palette(link);
+}
+
+QCheckBox::indicator:disabled {
+    border-color: palette(mid);
+    background: palette(window);
+}
+
+QHeaderView::section, QTableCornerButton::section {
+    color: palette(window-text);
+    background: palette(button);
+    border: 0;
+    border-right: 1px solid palette(mid);
+    border-bottom: 1px solid palette(mid);
+}
+
 QWidget#mainWrapper {
     min-width: 320px;
     min-height: 583px;
-    border: 1px solid #333;
+    border: 1px solid #45475a;
     border-radius: 5px;
-    background: #F5F5F7;
+    background: #111111;
 }
 
 QLabel {
@@ -25,13 +85,13 @@ QToolButton#mAccountBtn
 
 QToolButton#mAccountBtn:selected,
 QToolButton#mAccountBtn:hover {
-    background: #f8f8f8;
+    background: palette(button);
 }
 
 CloudView QToolBar {
     border: 0;
     /* max-width: 290px; */
-    border-bottom: 1px solid #DCDCDE;
+    border-bottom: 1px solid palette(mid);
 }
 
 CloudView QToolBar QWidget#spacerWidget {
@@ -51,24 +111,24 @@ RepoDetailDialog {
 CloudView QLabel#mEmail {
     font-family: Arial;
     font-size: 15px;
-    color: #525252;
+    color: #cdd6f4;
 }
 
 CloudView QLabel#mServerAddr {
     font-family: Arial;
-    color: #A4A4A4;
+    color: #a4a4a4;
     font-size: 13px;
 }
 
 QDialog QLabel#mTitle {
-    color: #F89A01;
+    color: palette(link);
     font-family: Arial;
     font-size: 20px;
 }
 
 QToolButton#mSeahubMessagesBtn:selected,
 QToolButton#mSeahubMessagesBtn:hover {
-    background: white;
+    background: palette(button);
 }
 
 QWidget#mHeader {
@@ -77,43 +137,40 @@ QWidget#mHeader {
 }
 
 QWidget#mHeader QPushButton {
-    padding: 5px;
-    padding-bottom: 0;
+    background: transparent;
+    padding: 5px 5px 0;
     border: 0;
     qproperty-focusPolicy: NoFocus;
 }
 
 QWidget#mHeader QPushButton:hover {
-    color: #FF9A2A;
+    color: palette(link);
     padding-top: 3px;
     margin-top: 1px;
-    background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1,
-                                stop: 0 #A1A1A2,
-                                stop: 1 #F5F5F7);
+    background: palette(button);
 }
 
 QWidget#mHeader QPushButton#mCloseBtn:hover {
     border-top-right-radius: 5px;
-    background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1,
-                                stop: 0 #FF9A2A,
-                                stop: 1 #FEEAEA);
+    background: #733c39;
 }
 
 QWidget#mHeader QLabel#mBrand,
 QWidget#mHeader QLabel#mLogo {
     margin-top: 6px;
     margin-right: 4px;
+    color: #cdd6f4;
     font-size: 14px;
     font-family: Arial;
 }
 
 RepoTreeView
 {
-    background: white;
+    background: #111111;
     border: 0;
     font-size: 14px;
-    /* border-top: 1px solid #DCDCDE; */
-    /* border-bottom: 1px solid #DCDCDE; */
+    /* border-top: 1px solid palette(mid); */
+    /* border-bottom: 1px solid palette(mid); */
     padding-top: 8px;
 }
 
@@ -125,32 +182,87 @@ QLineEdit#mSearchBar {
     margin-top: 0;
     margin-bottom: 0px;
     padding: 0 0px;
-    border: 1px solid #E0E0E0;
+    border: 1px solid palette(mid);
     border-radius: 3px;
-    color: #AAAAAA;
-    background-color: #FFFFFF;
+    color: palette(text);
+    background-color: palette(base);
 }
 
 QLineEdit#mSearchBar QLabel {
+    font-size: 13px;
+    color: #b4bec9;
     text-align: center;
     margin-left: 16px;
     margin-right: 16px;
 }
 
 QLineEdit#mSearchBar:focus {
-    color: #525252;
+    border-color: palette(link);
 }
 
-RepoTreeView QScrollBar {
-    margin-right: 1px;
+ReposTab QLineEdit#mSearchBar {
+    color: #cdd6f4;
+    border-color: #45475a;
+    background: #222222;
+}
+
+ReposTab QLineEdit#mSearchBar:focus {
+    border-color: #d58747;
+}
+
+ReposTab QLineEdit#mSearchBar QLabel {
+    color: #aaaaaa;
+}
+
+RepoTreeView QScrollBar:vertical {
+    width: 7px;
+    background: #111111;
+    margin: 14px 1px 14px 0;
+}
+
+RepoTreeView QScrollBar::handle:vertical {
+    background: #45475a;
+    border-radius: 3px;
+    min-height: 24px;
+}
+
+RepoTreeView QScrollBar::add-line:vertical,
+RepoTreeView QScrollBar::sub-line:vertical {
+    height: 14px;
+    background: #222222;
+    subcontrol-origin: margin;
+}
+
+RepoTreeView QScrollBar::sub-line:vertical {
+    subcontrol-position: top;
+}
+
+RepoTreeView QScrollBar::add-line:vertical {
+    subcontrol-position: bottom;
+}
+
+RepoTreeView QScrollBar::up-arrow:vertical {
+    width: 5px;
+    height: 3px;
+    image: url(:/images/filebrowser/up-arrow.png);
+}
+
+RepoTreeView QScrollBar::down-arrow:vertical {
+    width: 5px;
+    height: 3px;
+    image: url(:/images/filebrowser/down-arrow.png);
+}
+
+RepoTreeView QScrollBar::add-page:vertical,
+RepoTreeView QScrollBar::sub-page:vertical {
+    background: transparent;
 }
 
 CloudView QWidget#mDropArea {
     min-height: 54px;
     max-height: 54px;
-    background: #F9F9F9;
-    padding: 0;
-    padding-top: 10px;
+    padding: 10px 0 0;
+    background: #111111;
 }
 
 CloudView QFrame#mDropInner {
@@ -158,7 +270,7 @@ CloudView QFrame#mDropInner {
     /* max-width: 280px; */
     min-height: 50px;
     max-height: 50px;
-    border: 1.5px dashed #E4E4E4;
+    border: 2px dashed #45475a;
     border-radius: 3px;
     padding: 0px 0;
 }
@@ -172,10 +284,10 @@ CloudView QPushButton#mSelectFolderBtn {
     max-height: 26px;
     font-size: 14px;
     font-family: Arial;
-    border: 1px solid #C5C5C5;
+    border: 1px solid #35374a;
     border-radius: 3px;
-    color: #4A4A4A;
-    background: #F5F5F7;
+    color: #cdd6f4;
+    background: #222222;
     qproperty-focusPolicy: NoFocus;
     qproperty-flat: true;
     padding-right: 15px;
@@ -185,13 +297,12 @@ CloudView QPushButton#mSelectFolderBtn {
 
 CloudView QPushButton#mSelectFolderBtn:hover {
     font-size: 14px;
-    font-weight: ;
-    background: #DBDBDC;
+    background: #35374a;
     border-radius: 3px;
 }
 
 CloudView QLabel#mDropFolderText {
-    color: #888888;
+    color: #a6adc8;
     font-size: 14px;
     margin-left: 3px;
 }
@@ -204,14 +315,14 @@ CloudView QFrame#mFooter {
     padding: 0;
     padding-bottom: 0px;
     padding-right: 0px;
-    background: #F9F9F9;
+    background: #111111;
 }
 
 CloudView QFrame#mFooter QLabel#mDownloadTasksInfo,
 CloudView QFrame#mFooter QLabel#mDownloadRate,
 CloudView QFrame#mFooter QLabel#mUploadRate
 {
-    color: #999999;
+    color: #a6adc8;
     font-size: 10px;
     min-height: 14px;
     max-height: 14px;
@@ -264,6 +375,8 @@ UninstallHelperDialog {
 
 CloudView QSizeGrip {
     margin-right: 2px;
+    background: transparent;
+    border: 0;
 }
 
 InitVirtualDriveDialog QLabel#mStatusText {
@@ -282,7 +395,7 @@ InitVirtualDriveDialog QLabel#mStatusIcon {
 }
 
 QLabel#loadingFailedText {
-    color: #777;
+    color: #b4bec9;
     font-size: 16px;
     margin-top: -120px;
     qproperty-wordWrap: true;
@@ -296,11 +409,32 @@ SettingsDialog {
     max-height: 390px;
 }
 
-SettingsDialog QTabWidget::pane QLabel#desc,
-SettingsDialog QTabWidget::pane QLabel#desc_2
+SettingsDialog QTabWidget::pane {
+    border: 1px solid palette(mid);
+    background: palette(window);
+}
+
+SettingsDialog QTabBar::tab {
+    color: palette(window-text);
+    background: palette(base);
+    border: 1px solid palette(mid);
+    padding: 5px 10px;
+}
+
+SettingsDialog QTabBar::tab:hover {
+    background: palette(button);
+}
+
+SettingsDialog QTabBar::tab:selected {
+    background: palette(window);
+    border-bottom: 2px solid palette(link);
+}
+
+SettingsDialog QLabel#desc,
+SettingsDialog QLabel#desc_2
 {
     font-size: 12px;
-    color: #555;
+    color: #b4bec9;
     padding-left: 20px;
 }
 
@@ -310,14 +444,14 @@ LoginDialog QLabel#hint_2,
 LoginDialog QLabel#hint_3
 {
     font-size: 12px;
-    color: #555;
+    color: #b4bec9;
 }
 
 ShibLoginDialog QLineEdit#addressText {
     min-height: 25px;
     margin: 0px;
     padding: 0 4px;
-    border: 1px solid #BCBCBE;
+    border: 1px solid palette(midlight);
     border-radius: 3px;
 }
 
@@ -364,12 +498,14 @@ SeafileTabWidget {
 }
 
 SeafileTabBar {
-    alignment: left;
+    background: #111111;
+    color: #d58747;
     border: 0;
+    border-top: 1px solid #45475a;
 }
 
 SeafileTabBar::tab {
-    background: white;
+    background: palette(base);
 
     min-height: 36px;
     max-height: 36px;
@@ -381,19 +517,19 @@ SeafileTabBar::tab {
 }
 
 StarredFilesListView {
-    border-top: 1px solid #DCDCDE;
+    border-top: 1px solid palette(mid);
 }
 
 QWidget#EmptyPlaceHolder,
 LoadingView
 {
-    border-top: 1px solid #DCDCDE;
+    border-top: 1px solid palette(mid);
 }
 
 QWidget#EventsContainerView {
     margin: 0;
     border: 0;
-    border-top: 1px solid #DCDCDE;
+    border-top: 1px solid palette(mid);
 }
 
 QWidget#EventsContainerView LoadingView,
@@ -406,13 +542,13 @@ QWidget#EventsContainerView QToolButton
 QWidget#EventsContainerView LoadingView {
     /* border: 1px solid red; */
     border: 0;
-    background: white;
+    background: palette(base);
     margin: 0;
 }
 
 EventsListView {
     border: 0;
-    border-top: 1px solid #DCDCDE;
+    border-top: 1px solid palette(mid);
 }
 
 EventDetailsDialog {
@@ -423,10 +559,10 @@ EventDetailsDialog {
 
 EventDetailsListView
 {
-    background: white;
+    background: palette(base);
     border: 0;
     font-size: 16px;
-    border-top: 1px solid #DCDCDE;
+    border-top: 1px solid palette(mid);
 }
 
 EventDetailsListView {
@@ -450,10 +586,10 @@ FileBrowserDialog {
 
 FileBrowserDialog QToolBar#topBar {
     border: 0;
-    border-bottom: 1px solid #d0d0d0;
+    border-bottom: 1px solid palette(mid);
     padding: 0;
     min-height: 42px;
-    background: #F5F5F7;
+    background: palette(window);
     spacing: 0;
 }
 
@@ -461,8 +597,8 @@ FileBrowserDialog QToolBar QPushButton {
     font-size: 13px;
     padding: 3px;
     margin: 1px;
-    color: #252525;
-    background-color: white;
+    color: palette(text);
+    background-color: palette(base);
     qproperty-focusPolicy: NoFocus;
 }
 
@@ -484,32 +620,32 @@ FileBrowserDialog QToolBar QToolButton#forwardButton {
 
 FileBrowserDialog QToolBar QLabel {
     margin-left: 2px;
-    color: #252525;
+    color: palette(text);
 }
 
 FileBrowserDialog QToolBar QPushButton:hover {
-    border: 1px solid #d0d0d0;
+    border: 1px solid palette(mid);
     border-radius: 4px;
-    color: #FF9A2A;
+    color: palette(link);
 }
 
 FileTableView {
     border: 0;
     margin: 0;
     padding-left: 0px;
-    border-bottom: 1px solid #e0e0e0;
-    background-color: white;
+    border-bottom: 1px solid palette(mid);
+    background-color: palette(base);
     qproperty-focusPolicy: NoFocus;
 }
 
 FileTableView QHeaderView::section,
 FileBrowserSearchView QHeaderView::section{
     border: 0;
-    border-right: 1px solid #e0e0e0;
+    border-right: 1px solid palette(mid);
     padding: 8px;
     outline: 0px;
-    color: #b3b3b3;
-    background-color: white;
+    color: #b4bec9;
+    background-color: palette(window);
     font-size: 12px;
 }
 
@@ -542,7 +678,7 @@ FileBrowserSearchView QHeaderView::up-arrow{
 
 FileTableView::item,
 FileBrowserSearchView::item{
-    border-top: 1px solid #e0e0e0;
+    border-top: 1px solid palette(mid);
 }
 
 FileTableView::item :last,
@@ -555,7 +691,7 @@ FileBrowserDialog QWidget#statusBar {
     margin: 0px;
     min-height: 36px;
     max-height: 36px;
-    background: #F5F5F7;
+    background: palette(window);
 }
 
 FileBrowserDialog QToolButton#uploadButton {
@@ -575,7 +711,7 @@ FileBrowserProgressDialog {
 }
 
 SeafileTabWidget QWidget#pane {
-    background-color: white;
+    background-color: #111111;
 }
 
 SharedLinkDialog QLabel {
@@ -595,8 +731,8 @@ SeafileLinkDialog QCheckBox {
 }
 
 SearchResultListView {
-    border-top: 1px solid #DCDCDE;
-    border-bottom: 1px solid #DCDCDE;
+    border-top: 1px solid palette(mid);
+    border-bottom: 1px solid palette(mid);
 }
 
 QProgressBar#mStorageUsage {
@@ -604,7 +740,7 @@ QProgressBar#mStorageUsage {
     max-width: 60px;
     max-height: 6px;
     min-height: 6px;
-    border: 1px solid #DBDBDC;
+    border: 1px solid palette(midlight);
     border-radius: 1px;
     text-align: right;
     margin-top: 0px;
@@ -647,7 +783,7 @@ SyncErrorsDialog {
 SyncErrorsTableView {
     margin: 0;
     padding: 0;
-    border: 1px solid #B6B6B6;
+    border: 1px solid palette(mid);
     qproperty-focusPolicy: NoFocus;
 }
 
@@ -661,8 +797,6 @@ SyncErrorsTableView::item {
     margin: 0px;
     padding: 4px;
     border: 0;
-    color: #252525;
-    background-color: white;
 }
 
 SyncErrorsTableView::item :last {
@@ -670,7 +804,8 @@ SyncErrorsTableView::item :last {
 }
 
 SyncErrorsTableView::item:selected {
-    background-color: #F9E0C7;
+    color: palette(highlighted-text);
+    background-color: palette(highlight);
 }
 
 LoadMoreButton QToolButton#loadMoreBtn {
@@ -679,11 +814,11 @@ LoadMoreButton QToolButton#loadMoreBtn {
     font-size: 14px;
     qproperty-focusPolicy: NoFocus;
     /* text-decoration: underline; */
-    color: #626262;
+    color: palette(button-text);
     border: 0;
     border-radius: 18px;
     /* border-top: 1px solid #eee; */
-    background-color: #EFEEEE;
+    background-color: palette(button);
     width: 120px;
     height: 34px;
 }
@@ -694,6 +829,7 @@ SeafileTabWidget QToolButton:hover {
 }
 
 AccountView QPushButton#mSettingsPushButton {
+    background: transparent;
     border: 0;
     border-radius: 0;
     width: 20px;
@@ -707,24 +843,4 @@ AccountView QPushButton:hover#mSettingsPushButton {
     width: 20px;
     height:20px;
     image: url(:/images/toolbar/settings-orange.png);
-}
-
-AccountView QPushButton#mSortPushButton {
-    border: 0;
-    border-radius: 0;
-    width: 20px;
-    height: 20px;
-    image: url(:/images/toolbar/sorts.png);
-}
-
-AccountView QPushButton#mSortPushButton::menu-indicator {
-    image: "";
-}
-
-AccountView QPushButton:hover#mSortPushButton {
-    border: 0;
-    border-radius: 0;
-    width: 20px;
-    height: 20px;
-    image: url(:/images/toolbar/sorts-orange.png);
 }

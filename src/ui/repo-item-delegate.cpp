@@ -31,59 +31,28 @@ namespace {
  */
 
 const int kMarginLeft = 16;
-const int kMarginRight = 5;
-//const int kMarginTop = 5;
-//const int kMarginBottom = 5;
 const int kPadding = 2;
-const int kRepoItemVerticalMargin = 13;
-const int kRepoCategoryVerticalMargin = 10;
-
-//const int kRepoIconHeight = 36;
-//const int kRepoIconWidth = 36;
-const int kRepoIconHeightAlpha = 24;
-const int kRepoIconWidthAlpha = 24;
+const int kRepoRowHeight = 40;
+const int kRepoIconSize = 20;
+const int kRepoIconColumn = 24;
+const int kStatusIconSize = 16;
+const int kStatusRightInset = 26;
+const int kLineGap = 1;
 const int kRepoNameWidth = 175;
-//const int kRepoNameHeight = 30;
-//const int kRepoNameHeightAlpha = 20;
-//const int kRepoDescriptionHeightAlpha = 14;
-//const int kRepoStatusIconWidth = 24;
-//const int kRepoStatusIconHeight = 24;
-const int kRepoStatusIconWidthAlpha = 16;
-const int kRepoStatusIconHeightAlpha = 16;
 
-const char *kRepoCategoryIndicatorColor = "#BBB";
+const int kRepoCategoryVerticalMargin = 10;
 const int kRepoCategoryNameMaxWidth = 400;
 const int kRepoCategoryIndicatorWidth = 20;
 const int kRepoCategoryIndicatorHeight = 20;
 const int kMarginBetweenIndicatorAndName = 5;
-
 const int kMarginBetweenRepoIconAndName = 10;
-const int kMarginBetweenRepoNameAndStatus = 20;
+const int kMarginBetweenRepoNameAndStatus = 8;
 
-const char *kRepoNameColor = "#141414";
-const char *kRepoNameColorHighlighted = "#544D49";
-const char *kTimestampColor = "#AAAAAA";
-const char *kTimestampColorHighlighted = "#9D9B9A";
 const int kRepoNameFontSize = 14;
-//const int kTimestampFontSize = 12;
-const int kRepoDescriptionFontSizeAlpha = 10;
+const int kSubtitleFontSize = 10;
 const int kRepoCategoryNameFontSize = 14;
-//const int kRepoCategoryCountFontSize = 12;
 const int kRepoCategoryCountFontSizeAlpha = 14;
-//const int kOwnerFontSize = 12;
-const int kOwnerFontSizeAlpha = 10;
-
-const char *kRepoItemBackgroundColorHighlightedAlpha = "#EFEEEE";
-const char *kRepoItemBackgroundColor = "white";
-const char *kRepoItemBackgroundColorDragMove = "#EFEEEE";
-
-const char *kRepoCategoryColor = "#747474";
-
-const char *kRepoCategoryBackgroundColor = "white";
-
-//const int kRepoCategoryCountMarginRight = 10;
 const int kRepoCategoryCountMarginRightAlpha = 20;
-const char *kRepoCategoryCountColor = "#AAAAAA";
 
 } // namespace
 
@@ -112,17 +81,11 @@ QSize RepoItemDelegate::sizeHintForRepoItem(const QStyleOptionViewItem &option,
                                             const RepoItem *item) const
 {
 
-    int width = kMarginLeft + kRepoIconWidthAlpha
-        + kMarginBetweenRepoIconAndName + kRepoNameWidth
-        + kMarginBetweenRepoNameAndStatus + kRepoStatusIconWidthAlpha
-        + kMarginRight + kPadding * 2;
-
-    // int height = kRepoIconHeightAlpha + kPadding * 2 + kMarginTop + kMarginBottom;
-    int height = kRepoIconHeightAlpha + kRepoItemVerticalMargin * 2;
-
-    // qDebug("width = %d, height = %d\n", width, height);
-
-    return QSize(width, height);
+    const int width = kMarginLeft + kPadding + kRepoIconColumn + kMarginBetweenRepoIconAndName
+        + kRepoNameWidth + kMarginBetweenRepoNameAndStatus + kStatusIconSize + kStatusRightInset;
+    const int textHeight = QFontMetrics(changeFontSize(option.font, kRepoNameFontSize)).height()
+        + kLineGap + QFontMetrics(changeFontSize(option.font, kSubtitleFontSize)).height();
+    return QSize(width, qMax(kRepoRowHeight, textHeight + 2 * kPadding));
 }
 
 QSize RepoItemDelegate::sizeHintForRepoCategoryItem(const QStyleOptionViewItem &option,
@@ -184,65 +147,45 @@ void RepoItemDelegate::paintRepoItem(QPainter *painter,
                                      const RepoItem *item) const
 {
     const ServerRepo& repo = item->repo();
-    QBrush backBrush;
-    bool selected = false;
-
-    RepoTreeModel *model = (RepoTreeModel *)item->model();
+    RepoTreeModel *model = static_cast<RepoTreeModel *>(item->model());
     RepoTreeView *view = model->treeView();
-    QModelIndex index = ((QSortFilterProxyModel *)view->model())->mapFromSource(model->indexFromItem(item));
-    if (option.state & (QStyle::State_HasFocus | QStyle::State_Selected)) {
-        backBrush = QColor(kRepoItemBackgroundColorHighlightedAlpha);
-        selected = true;
-    } else if (view->getCurrentDropTarget() == index) {
-        backBrush = QColor(kRepoItemBackgroundColorDragMove);
-    } else {
-        backBrush = QColor(kRepoItemBackgroundColor);
-    }
-
-    painter->save();
-    painter->fillRect(option.rect, backBrush);
-    painter->restore();
+    const auto *proxy = static_cast<QSortFilterProxyModel *>(view->model());
+    const QModelIndex index = proxy->mapFromSource(model->indexFromItem(item));
+    const bool highlighted = (option.state & (QStyle::State_HasFocus | QStyle::State_Selected))
+        || view->getCurrentDropTarget() == index;
+    painter->fillRect(option.rect, highlighted ? option.palette.highlight() : option.palette.base());
 
     int indent_left = 0;
     if (item->level() > 0) {
         indent_left = kRepoCategoryIndicatorWidth + kMarginBetweenIndicatorAndName;
     }
 
-    // Paint repo icon
-    QPoint repo_icon_pos(kMarginLeft + kPadding + indent_left, kRepoItemVerticalMargin);
-    repo_icon_pos += option.rect.topLeft();
+    const int iconLeft = option.rect.x() + kMarginLeft + kPadding + indent_left;
+    const QRect repo_icon_rect(iconLeft + (kRepoIconColumn - kRepoIconSize) / 2,
+                               option.rect.y() + (option.rect.height() - kRepoIconSize) / 2,
+                               kRepoIconSize, kRepoIconSize);
+    repo.getIcon().paint(painter, repo_icon_rect);
 
-    // get the device pixel radio from current painter device
-    int scale_factor = painter->device()->devicePixelRatio();
-    QPixmap repo_icon = repo.getIcon().pixmap(QSize(kRepoIconWidthAlpha, kRepoIconHeightAlpha));
+    const QRect status_icon_rect(option.rect.right() + 1 - kStatusRightInset - kStatusIconSize,
+                                 option.rect.y() + (option.rect.height() - kStatusIconSize) / 2,
+                                 kStatusIconSize, kStatusIconSize);
+    const QFont nameFont = changeFontSize(option.font, kRepoNameFontSize);
+    const QFont subtitleFont = changeFontSize(option.font, kSubtitleFontSize);
+    const QFontMetrics nameMetrics(nameFont);
+    const QFontMetrics subtitleMetrics(subtitleFont);
+    const int textLeft = iconLeft + kRepoIconColumn + kMarginBetweenRepoIconAndName;
+    const int textWidth = qMax(0, status_icon_rect.left() - kMarginBetweenRepoNameAndStatus - textLeft);
+    const int textHeight = nameMetrics.height() + kLineGap + subtitleMetrics.height();
+    const int textTop = option.rect.y() + (option.rect.height() - textHeight) / 2;
+    QRect repo_name_rect(textLeft, textTop, textWidth, nameMetrics.height());
+    QRect repo_desc_rect(textLeft, textTop + nameMetrics.height() + kLineGap,
+                         textWidth, subtitleMetrics.height());
 
-    QRect repo_icon_rect(repo_icon_pos, QSize(kRepoIconWidthAlpha, kRepoIconHeightAlpha));
     painter->save();
-    painter->drawPixmap(repo_icon_rect, repo_icon);
-    painter->restore();
-
-    // Paint repo name
-    int vertical_margin_between_icon_and_name = 0;
-#ifdef Q_OS_WIN32
-    vertical_margin_between_icon_and_name = -9;
-#else
-    vertical_margin_between_icon_and_name = -5;
-#endif
-    QPoint repo_name_pos = repo_icon_pos + QPoint(kRepoIconWidthAlpha + kMarginBetweenRepoIconAndName,
-                                                  vertical_margin_between_icon_and_name);
-    int repo_name_width = option.rect.width() - kRepoIconWidthAlpha - kMarginBetweenRepoIconAndName
-        - kRepoStatusIconWidthAlpha - kMarginBetweenRepoNameAndStatus
-        - kPadding * 2 - kMarginLeft - kMarginRight;
-    repo_name_width -= indent_left;
-    int repo_name_height = ::textHeightInFont(repo.name, changeFontSize(painter->font(), kRepoNameFontSize));
-    QRect repo_name_rect(repo_name_pos, QSize(repo_name_width, repo_name_height));
-    painter->save();
-    painter->setPen(QColor(selected ? kRepoNameColorHighlighted : kRepoNameColor));
-    painter->setFont(changeFontSize(painter->font(), kRepoNameFontSize));
-    painter->drawText(repo_name_rect,
-                      Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
-                      fitTextToWidth(repo.name, painter->font(), repo_name_width),
-                      &repo_name_rect);
+    painter->setFont(nameFont);
+    painter->setPen(option.palette.color(highlighted ? QPalette::HighlightedText : QPalette::Text));
+    painter->drawText(repo_name_rect, Qt::AlignLeft | Qt::TextSingleLine,
+                      nameMetrics.elidedText(repo.name, Qt::ElideRight, textWidth), &repo_name_rect);
     painter->restore();
 
     // Paint repo description
@@ -277,61 +220,23 @@ void RepoItemDelegate::paintRepoItem(QPainter *painter,
     if (description.isEmpty()) {
         description = translateCommitTime(repo.mtime);
     }
-    painter->save();
-    QPoint repo_desc_pos = repo_name_rect.bottomLeft() + QPoint(0, 5);
-    int repo_desc_height = ::textHeightInFont(description, changeFontSize(painter->font(), kRepoDescriptionFontSizeAlpha));
-    QRect repo_desc_rect(repo_desc_pos, QSize(repo_name_width, repo_desc_height));
-    painter->setFont(changeFontSize(painter->font(), kRepoDescriptionFontSizeAlpha));
-    painter->setPen(QColor(selected ? kTimestampColorHighlighted : kTimestampColor));
-    painter->drawText(repo_desc_rect,
-                      Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
-                      fitTextToWidth(description, painter->font(), repo_name_width),
-                      &repo_desc_rect);
-    painter->restore();
-
-    // Paint extra description
-    QString extra_description;
     if (repo.isSubfolder()) {
-        ServerRepo parent_repo = RepoService::instance()->getRepo(repo.parent_repo_id);
-        extra_description = tr(", %1%2").arg(parent_repo.name).arg(repo.parent_path);
+        const ServerRepo parentRepo = RepoService::instance()->getRepo(repo.parent_repo_id);
+        description += tr(", %1%2").arg(parentRepo.name).arg(repo.parent_path);
     }
-    // Paint repo sharing owner for private share
-    if (static_cast<RepoCategoryItem*>(item->parent())->categoryIndex() ==
-        RepoTreeModel::CAT_INDEX_SHARED_REPOS)
-        extra_description += QString(", %1").arg(repo.owner_name);
-    if (!extra_description.isEmpty()) {
-        int width = option.rect.topRight().x() - 40 - repo_desc_rect.topRight().x();
-        if (width < 3)
-            width = 3;
-        int vertical_margin_between_desc_and_extra_desc = 0;
-#ifdef Q_OS_LINUX
-        vertical_margin_between_desc_and_extra_desc = 3;
-#endif
-        QPoint repo_owner_pos = repo_desc_rect.topRight() + QPoint(0, vertical_margin_between_desc_and_extra_desc);
-        int extra_desc_height = ::textHeightInFont(extra_description, changeFontSize(painter->font(), kOwnerFontSizeAlpha));
-        QRect repo_owner_rect(repo_owner_pos, QSize(width, extra_desc_height));
-
-        painter->save();
-        painter->setFont(changeFontSize(painter->font(), kOwnerFontSizeAlpha));
-        painter->setPen(QColor(selected ? kTimestampColorHighlighted : kTimestampColor));
-        painter->drawText(repo_owner_rect,
-                          Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
-                          fitTextToWidth(extra_description, painter->font(), width),
-                          &repo_owner_rect);
-
-        painter->restore();
+    if (static_cast<RepoCategoryItem *>(item->parent())->categoryIndex() ==
+        RepoTreeModel::CAT_INDEX_SHARED_REPOS) {
+        description += QString(", %1").arg(repo.owner_name);
     }
-
-    // Paint repo status icon
-    QPoint status_icon_pos = option.rect.topRight() - QPoint(41, 0);
-    status_icon_pos.setY(option.rect.center().y() - (kRepoStatusIconHeightAlpha / 2));
-    QRect status_icon_rect(status_icon_pos, QSize(kRepoStatusIconWidthAlpha, kRepoStatusIconHeightAlpha));
-
-    QPixmap status_icon_pixmap = getSyncStatusIcon(item, repo_err_id).pixmap(status_icon_rect.size());
 
     painter->save();
-    painter->drawPixmap(status_icon_rect, status_icon_pixmap);
+    painter->setFont(subtitleFont);
+    painter->setPen(option.palette.color(highlighted ? QPalette::HighlightedText : QPalette::PlaceholderText));
+    painter->drawText(repo_desc_rect, Qt::AlignLeft | Qt::TextSingleLine,
+                      subtitleMetrics.elidedText(description, Qt::ElideRight, textWidth), &repo_desc_rect);
     painter->restore();
+
+    getSyncStatusIcon(item, repo_err_id).paint(painter, status_icon_rect);
 
     // Update the metrics of this item
     RepoItem::Metrics metrics;
@@ -353,7 +258,7 @@ void RepoItemDelegate::paintRepoCategoryItem(QPainter *painter,
                                              const QStyleOptionViewItem& option,
                                              const RepoCategoryItem *item) const
 {
-    QBrush backBrush = QColor(kRepoCategoryBackgroundColor);
+    QBrush backBrush = option.palette.base();
 
     painter->save();
     painter->fillRect(option.rect, backBrush);
@@ -374,19 +279,14 @@ void RepoItemDelegate::paintRepoCategoryItem(QPainter *painter,
     int repo_category_text_height = ::textHeightInFont(item->name(), changeFontSize(option.font, kRepoCategoryNameFontSize));
     int vertical_padding_between_indicator_and_name = (repo_category_text_height - kRepoCategoryIndicatorHeight) / 2;
 
-    // [(size of category icon) - (size of repo icon)] / 2
-    int indicator_offset = (24 - 20) / 2;
+    int indicator_offset = (kRepoIconColumn - kRepoCategoryIndicatorWidth) / 2;
     QRect indicator_rect(option.rect.topLeft() +
                          QPoint(kPadding + indicator_offset + kMarginLeft + indent_left,
                                 kRepoCategoryVerticalMargin + vertical_padding_between_indicator_and_name),
                          QSize(kRepoCategoryIndicatorWidth, kRepoCategoryIndicatorHeight));
-    // get the device pixel radio from current painter device
-    int scale_factor = painter->device()->devicePixelRatio();
-
-    QIcon icon(expanded ? awesome->icon(icon_caret_down, kRepoCategoryIndicatorColor)
-                        : awesome->icon(icon_caret_right, kRepoCategoryIndicatorColor));
-    QPixmap icon_pixmap(icon.pixmap(QSize(kRepoCategoryIndicatorWidth, kRepoCategoryIndicatorWidth)));
-    painter->drawPixmap(indicator_rect, icon_pixmap);
+    const QIcon icon = awesome->icon(expanded ? icon_caret_down : icon_caret_right,
+                                     option.palette.color(QPalette::PlaceholderText));
+    icon.paint(painter, indicator_rect);
     painter->restore();
 
     // Paint category name
@@ -413,13 +313,13 @@ void RepoItemDelegate::paintRepoCategoryItem(QPainter *painter,
 
     painter->save();
 
-    int right_shift = kMarginLeft + kRepoIconWidthAlpha + kMarginBetweenRepoIconAndName - kRepoCategoryIndicatorWidth - kMarginLeft;
+    int right_shift = kRepoIconColumn + kMarginBetweenRepoIconAndName - kRepoCategoryIndicatorWidth;
     QPoint category_name_pos = indicator_rect.topRight() +
                                QPoint(right_shift - 1, - vertical_padding_between_indicator_and_name);
     QRect category_name_rect(category_name_pos,
                              option.rect.bottomRight() - QPoint(kPadding + category_count_width + kRepoCategoryCountMarginRightAlpha,
                                                                 kRepoCategoryVerticalMargin));
-    painter->setPen(QColor(kRepoCategoryColor));
+    painter->setPen(option.palette.text().color());
     painter->setFont(changeFontSize(option.font, kRepoCategoryNameFontSize));
     painter->drawText(category_name_rect,
                       Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
@@ -434,7 +334,7 @@ void RepoItemDelegate::paintRepoCategoryItem(QPainter *painter,
     QRect category_count_rect(category_count_pos,
                               option.rect.bottomRight() - QPoint(kRepoCategoryCountMarginRightAlpha, kRepoCategoryVerticalMargin));
     painter->setFont(changeFontSize(option.font, kRepoCategoryCountFontSizeAlpha));
-    painter->setPen(QColor(kRepoCategoryCountColor));
+    painter->setPen(option.palette.color(QPalette::PlaceholderText));
     painter->drawText(category_count_rect,
                       Qt::AlignLeft | Qt::AlignTop,
                       category_count_text);

@@ -28,17 +28,9 @@ const int kSubtitleHeight = 16;
 
 const int kMarginBetweenFileIconAndName = 10;
 
-const char *kFileNameColor = "#3F3F3F";
-const char *kFileNameColorHighlighted = "#544D49";
-const char *kSubtitleColor = "#959595";
-const char *kSubtitleColorHighlighted = "#9D9B9A";
 const int kFileNameFontSize = 14;
 const int kSubtitleFontSize = 11;
 
-const char *kFileItemBackgroundColor = "white";
-const char *kFileItemBackgroundColorHighlighted = "#F9E0C7";
-
-const char *kItemBottomBorderColor = "#EEE";
 
 const int PLACE_HOLDER_TYPE = 999;
 
@@ -65,22 +57,15 @@ void SearchResultItemDelegate::paint(QPainter *painter,
         // This is the place holder item for the "load more" button
         return;
     }
-    QBrush backBrush;
-    bool selected = false;
     FileSearchResult file = getSearchResult(index);
 
-    if (option.state & (QStyle::State_HasFocus | QStyle::State_Selected)) {
-        backBrush = QColor(kFileItemBackgroundColorHighlighted);
-        selected = true;
-    } else {
-        backBrush = QColor(kFileItemBackgroundColor);
-    }
+    const bool selected = option.state & (QStyle::State_HasFocus | QStyle::State_Selected);
 
     //
     // draw item's background
     //
     painter->save();
-    painter->fillRect(option.rect, backBrush);
+    painter->fillRect(option.rect, selected ? option.palette.highlight() : option.palette.base());
     painter->restore();
 
     QIcon icon = model->data(index, Qt::DecorationRole).value<QIcon>();
@@ -102,7 +87,7 @@ void SearchResultItemDelegate::paint(QPainter *painter,
     painter->save();
     QPoint file_name_pos = file_icon_pos + QPoint(kFileIconWidth + kMarginBetweenFileIconAndName, -kPadding);
     QRect file_name_rect(file_name_pos, QSize(file_name_width, kFileNameHeight));
-    painter->setPen(QColor(selected ? kFileNameColorHighlighted : kFileNameColor));
+    painter->setPen(option.palette.color(selected ? QPalette::HighlightedText : QPalette::Text));
     painter->setFont(changeFontSize(painter->font(), kFileNameFontSize));
 
     painter->drawText(file_name_rect,
@@ -125,7 +110,7 @@ void SearchResultItemDelegate::paint(QPainter *painter,
     QPoint file_desc_pos = file_name_rect.bottomLeft() + QPoint(0, kPadding / 2);
     QRect file_desc_rect(file_desc_pos, QSize(file_name_width, kSubtitleHeight));
     painter->setFont(changeFontSize(painter->font(), kSubtitleFontSize));
-    painter->setPen(QColor(selected ? kSubtitleColorHighlighted : kSubtitleColor));
+    painter->setPen(option.palette.color(selected ? QPalette::HighlightedText : QPalette::PlaceholderText));
     painter->drawText(file_desc_rect,
                       Qt::AlignLeft | Qt::AlignTop,
                       fitTextToWidth(subtitle, option.font, file_name_width),
@@ -146,7 +131,7 @@ void SearchResultItemDelegate::paint(QPainter *painter,
     QPoint file_extra_pos = file_desc_rect.bottomLeft() + QPoint(0, kPadding / 2 + 2);
     QRect file_extra_rect(file_extra_pos, QSize(file_name_width, kSubtitleHeight));
     painter->setFont(changeFontSize(painter->font(), kSubtitleFontSize));
-    painter->setPen(QColor(selected ? kSubtitleColorHighlighted : kSubtitleColor));
+    painter->setPen(option.palette.color(selected ? QPalette::HighlightedText : QPalette::PlaceholderText));
     painter->drawText(file_extra_rect,
                       Qt::AlignLeft | Qt::AlignTop,
                       fitTextToWidth(extra_title, option.font, file_name_width),
@@ -157,7 +142,7 @@ void SearchResultItemDelegate::paint(QPainter *painter,
     // Draw the bottom border lines
     //
     painter->save();
-    painter->setPen(QPen(QColor(kItemBottomBorderColor), 1, Qt::SolidLine));
+    painter->setPen(QPen(option.palette.mid(), 1, Qt::SolidLine));
     painter->drawLine(option.rect.bottomLeft(), option.rect.bottomRight());
     painter->restore();
 }

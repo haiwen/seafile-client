@@ -21,7 +21,9 @@ TrayNotificationWidget::TrayNotificationWidget(QPixmap pixmapIcon, QString heade
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
     // create a display widget for displaying child widgets
     QWidget* displayWidget = new QWidget;
-    displayWidget->setStyleSheet(".QWidget { background-color: rgba(0, 0, 0, 75%); border-width: 1px; border-style: solid; border-radius: 10px; border-color: #555555; } .QWidget:hover { background-color: rgba(68, 68, 68, 75%); border-width: 2px; border-style: solid; border-radius: 10px; border-color: #ffffff; }");
+    displayWidget->setStyleSheet(".QWidget { background: palette(window); "
+                                "border: 1px solid palette(mid); border-radius: 10px; }"
+                                ".QWidget:hover { border-color: palette(link); }");
     displayWidget->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
 
     QLabel* icon = new QLabel;
@@ -29,7 +31,7 @@ TrayNotificationWidget::TrayNotificationWidget(QPixmap pixmapIcon, QString heade
     icon->setMaximumSize(32, 32);
 
     QLabel* header = new QLabel;
-    header->setStyleSheet("QLabel { color: #ffffff; font-weight: bold; font-size: 12px; }");
+    header->setStyleSheet("QLabel { color: palette(text); font-weight: bold; font-size: 12px; }");
     header->setText(headerText);
     header->setFixedWidth(200);
     header->setWordWrap(true);
@@ -44,7 +46,7 @@ TrayNotificationWidget::TrayNotificationWidget(QPixmap pixmapIcon, QString heade
     QPalette pal = palette();
     pal.setColor(QPalette::Base, Qt::transparent);
     message->setPalette(pal);
-    message->setStyleSheet("QTextEdit { color: #ffffff; font-size: 10px; }");
+    message->setStyleSheet("QTextEdit { color: palette(text); font-size: 10px; }");
     message->setText(messageText);
     message->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 

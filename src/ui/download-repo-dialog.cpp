@@ -177,7 +177,7 @@ void DownloadRepoDialog::updateSyncMode()
     }
     QString switch_hint_text;
     QString op_text;
-    const QString link_template = "<a style=\"color:#FF9A2A\" href=\"#\">%1</a>";
+    const QString link_template = "<a href=\"#\">%1</a>";
 
     QString OR = tr("or");
     if (!manual_merge_mode_) {

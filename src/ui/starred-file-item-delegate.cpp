@@ -35,17 +35,8 @@ const int kFileNameHeight = 30;
 
 const int kMarginBetweenFileIconAndName = 10;
 
-const char *kFileNameColor = "#3F3F3F";
-const char *kFileNameColorHighlighted = "#544D49";
-const char *kSubtitleColor = "#959595";
-const char *kSubtitleColorHighlighted = "#9D9B9A";
 const int kFileNameFontSize = 14;
 const int kSubtitleFontSize = 13;
-
-const char *kFileItemBackgroundColor = "white";
-const char *kFileItemBackgroundColorHighlighted = "#F9E0C7";
-
-const char *kItemBottomBorderColor = "#EEE";
 
 } // namespace
 
@@ -90,20 +81,12 @@ void StarredFileItemDelegate::paintItem(QPainter *painter,
                                         const QStyleOptionViewItem& option,
                                         const StarredFileItem *item) const
 {
-    QBrush backBrush;
-    bool selected = false;
     const StarredItem& file = item->file();
 
-    if (option.state & (QStyle::State_HasFocus | QStyle::State_Selected)) {
-        backBrush = QColor(kFileItemBackgroundColorHighlighted);
-        selected = true;
-
-    } else {
-        backBrush = QColor(kFileItemBackgroundColor);
-    }
+    const bool selected = option.state & (QStyle::State_HasFocus | QStyle::State_Selected);
 
     painter->save();
-    painter->fillRect(option.rect, backBrush);
+    painter->fillRect(option.rect, selected ? option.palette.highlight() : option.palette.base());
     painter->restore();
 
     // paint file icon
@@ -134,7 +117,7 @@ void StarredFileItemDelegate::paintItem(QPainter *painter,
     painter->save();
     QPoint file_name_pos = file_icon_pos + QPoint(kFileIconWidth + kMarginBetweenFileIconAndName, 0);
     QRect file_name_rect(file_name_pos, QSize(file_name_width, kFileNameHeight));
-    painter->setPen(QColor(selected ? kFileNameColorHighlighted : kFileNameColor));
+    painter->setPen(option.palette.color(selected ? QPalette::HighlightedText : QPalette::Text));
     painter->setFont(changeFontSize(painter->font(), kFileNameFontSize));
 
     painter->drawText(file_name_rect,
@@ -159,7 +142,7 @@ void StarredFileItemDelegate::paintItem(QPainter *painter,
     QPoint file_desc_pos = file_name_rect.bottomLeft() + QPoint(0, 5);
     QRect file_desc_rect(file_desc_pos, QSize(file_name_width, kFileNameHeight));
     painter->setFont(changeFontSize(painter->font(), kSubtitleFontSize));
-    painter->setPen(QColor(selected ? kSubtitleColorHighlighted : kSubtitleColor));
+    painter->setPen(option.palette.color(selected ? QPalette::HighlightedText : QPalette::PlaceholderText));
     painter->drawText(file_desc_rect,
                       Qt::AlignLeft | Qt::AlignTop,
                       fitTextToWidth(subtitle, option.font, file_name_width),
@@ -168,7 +151,7 @@ void StarredFileItemDelegate::paintItem(QPainter *painter,
 
     // Draw the bottom border lines
     painter->save();
-    painter->setPen(QPen(QColor(kItemBottomBorderColor), 1, Qt::SolidLine));
+    painter->setPen(QPen(option.palette.mid(), 1, Qt::SolidLine));
     painter->drawLine(option.rect.bottomLeft(), option.rect.bottomRight());
     painter->restore();
 }

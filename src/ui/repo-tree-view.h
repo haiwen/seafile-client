@@ -3,7 +3,7 @@
 
 #include <vector>
 #include <QTreeView>
-#include <QSet>
+#include <QHash>
 
 #include "api/server-repo.h"
 
@@ -32,15 +32,7 @@ public:
 
     std::vector<QAction*> getToolBarActions();
 
-    void expand(const QModelIndex& index, bool remember=true);
-    void collapse(const QModelIndex& index, bool remember=true);
-
-    /**
-     * Restore the expanded repo categories when:
-     * 1. applet startup
-     * 1. restore from filtering repos
-     */
-    void restoreExpandedCategries();
+    void restoreExpandedCategories();
     const QModelIndex getCurrentDropTarget() const
         { return current_drop_target_; }
 
@@ -69,8 +61,6 @@ private slots:
     void unsyncRepo();
     void syncRepoImmediately();
     void cancelDownload();
-    void loadExpandedCategries();
-    void saveExpandedCategries();
     void resyncRepo();
     void setRepoSyncInterval();
     void viewRepoSyncErrors();
@@ -127,7 +117,9 @@ private:
     QAction *view_repo_sync_errors_action_;
     QAction *discard_repo_sync_errors_action_;
 
-    QSet<QString> expanded_categroies_;
+    // Remember manual choices for each account for the lifetime of this view.
+    using CategoryKey = QPair<int, QString>;
+    QHash<QString, QHash<CategoryKey, bool>> category_expansion_;
 
     QModelIndex current_drop_target_;
     QModelIndex previous_drop_target_;

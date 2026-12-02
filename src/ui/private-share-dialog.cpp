@@ -39,11 +39,6 @@ const int kMarginTop = 2;
 const int kPadding = 2;
 const int kMarginBetweenPermissionAndIndicator = 10;
 
-const QColor kSelectedItemBackgroundcColor("#F9E0C7");
-const QColor kItemBackgroundColor("white");
-const QColor kItemBottomBorderColor("#f3f3f3");
-const QColor kItemColor("black");
-
 } // namespace
 
 PrivateShareDialog::PrivateShareDialog(const Account& account,
@@ -984,15 +979,15 @@ void SharedItemDelegate::paint(QPainter* painter,
     // draw item's background
     painter->save();
     if (option.state & QStyle::State_Selected) {
-        painter->fillRect(option_rect, kSelectedItemBackgroundcColor);
+        painter->fillRect(option_rect, option.palette.highlight());
         selected = true;
     }
     else
-        painter->fillRect(option_rect, kItemBackgroundColor);
+        painter->fillRect(option_rect, option.palette.base());
     painter->restore();
 
     // draw item's border for the first row only
-    static const QPen borderPen(kItemBottomBorderColor, 1);
+    const QPen borderPen(option.palette.mid(), 1);
     // if (index.row() == 0) {
     //     painter->save();
     //     painter->setPen(borderPen);
@@ -1013,7 +1008,7 @@ void SharedItemDelegate::paint(QPainter* painter,
     QFont font = model->data(index, Qt::FontRole).value<QFont>();
     QRect text_rect(text_pos, size);
     painter->save();
-    painter->setPen(kItemColor);
+    painter->setPen(option.palette.color(selected ? QPalette::HighlightedText : QPalette::Text));
     painter->setFont(font);
     painter->drawText(text_rect,
                       Qt::AlignLeft | Qt::AlignTop | Qt::TextSingleLine, text,
@@ -1038,7 +1033,7 @@ void SharedItemDelegate::paint(QPainter* painter,
 
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
-        painter->fillPath(path, QBrush(kItemColor));
+        painter->fillPath(path, option.palette.highlightedText());
         painter->restore();
     }
 }

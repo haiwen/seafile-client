@@ -35,11 +35,9 @@ const int kRefreshStatusInterval = 1000;
 const int kIndexOfAccountView = 1;
 // const int kIndexOfToolBar = 2;
 const int kIndexOfTabWidget = 2;
-const char* kQuotaColorCritical = "#FF2A2A";
+const char* kQuotaColorCritical = "#ff847b";
 const char* kQuotaColorWarning = "#FF9A2A";
 const char* kQuotaColorGood = "#92C87A";
-const char* kDrapInnerBorderColor = "#E4E4E4";
-const char* kDrapEnterBorderColor = "#ED6C00";
 
 enum {
     TAB_INDEX_REPOS = 0,
@@ -166,8 +164,6 @@ void CloudView::createAccountView()
 // #endif
     connect(account_view_, SIGNAL(refresh()),
             this, SLOT(onRefreshClicked()));
-    connect(account_view_, SIGNAL(sortOrderUpdated()),
-            this, SLOT(onSortOrderUpdated()));
 }
 
 void CloudView::createTabs()
@@ -305,10 +301,7 @@ bool CloudView::eventFilter(QObject* obj, QEvent* event)
                 if (url.scheme() == "file") {
                     QString path = url.toLocalFile();
                     if (QFileInfo(path).isDir()) {
-                        QString style =
-                            QString("QFrame#mDropInner {border: 1.5px dashed %1;}")
-                                .arg(kDrapEnterBorderColor);
-                        mDropInner->setStyleSheet(style);
+                        mDropInner->setStyleSheet("QFrame#mDropInner {border: 2px dashed #d58747;}");
                         ev->acceptProposedAction();
                     }
                 }
@@ -321,20 +314,14 @@ bool CloudView::eventFilter(QObject* obj, QEvent* event)
             QString path = url.toLocalFile();
             ev->setDropAction(Qt::CopyAction);
             ev->accept();
-            QString style =
-                QString("QFrame#mDropInner {border: 1.5px dashed %1;}")
-                    .arg(kDrapInnerBorderColor);
-            mDropInner->setStyleSheet(style);
+            mDropInner->setStyleSheet(QString());
             showCreateRepoDialog(path);
             return true;
         }
         else if (event->type() == QEvent::DragLeave) {
             QDragLeaveEvent* ev = static_cast<QDragLeaveEvent*>(event);
             dragLeaveEvent(ev);
-            QString style =
-                QString("QFrame#mDropInner {border: 1.5px dashed %1;}")
-                    .arg(kDrapInnerBorderColor);
-            mDropInner->setStyleSheet(style);
+            mDropInner->setStyleSheet(QString());
             return true;
         }
     }
@@ -462,11 +449,6 @@ void CloudView::onRefreshClicked()
     else if (tabs_->currentIndex() == TAB_INDEX_SEARCH) {
         search_tab_->refresh();
     }
-}
-
-void CloudView::onSortOrderUpdated()
-{
-    repos_tab_->refresh();
 }
 
 void CloudView::resizeEvent(QResizeEvent* event)
@@ -624,7 +606,7 @@ void CloudView::onTabChanged(int index)
     else {
         mDropArea->setVisible(false);
         mFooter->setStyleSheet(
-            "QFrame#mFooter { border-top: 1px solid #DCDCDE; }");
+            "QFrame#mFooter { border-top: 1px solid palette(mid); }");
     }
 }
 

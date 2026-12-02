@@ -92,16 +92,6 @@
     </widget>
    </item>
    <item>
-    <widget class="QPushButton" name="mSortPushButton">
-     <property name="toolTip">
-      <string>sort</string>
-     </property>
-     <property name="text">
-      <string/>
-     </property>
-    </widget>
-   </item>
-   <item>
     <widget class="QLabel" name="mRefreshLabel">
      <property name="toolTip">
       <string>refresh</string>

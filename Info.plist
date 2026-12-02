@@ -20,8 +20,8 @@
 	<string>9.0.22</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
-    <key>NSRequiresAquaSystemAppearance</key>
-    <true/>
+	<key>NSRequiresAquaSystemAppearance</key>
+	<false/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

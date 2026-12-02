@@ -166,7 +166,7 @@ void ActivitiesTab::refreshFailed(const ApiError& error)
         && error.httpErrorCode() == 404) {
         text = tr("File Activities are only supported in %1 Server Professional Edition.").arg(getBrand());
     } else {
-        QString link = QString("<a style=\"color:#777\" href=\"#\">%1</a>").arg(tr("retry"));
+        QString link = QString("<a href=\"#\">%1</a>").arg(tr("retry"));
         text = tr("Failed to get actvities information. "
                   "Please %1").arg(link);
     }

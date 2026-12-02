@@ -97,7 +97,7 @@ void ReposTab::createLoadingFailedView()
 
     QLabel *label = new QLabel;
     label->setObjectName(kLoadingFaieldLabelName);
-    QString link = QString("<a style=\"color:#777\" href=\"#\">%1</a>").arg(tr("retry"));
+    QString link = QString("<a href=\"#\">%1</a>").arg(tr("retry"));
     QString label_text = tr("Failed to get libraries information<br/>"
                             "Please %1").arg(link);
     label->setText(label_text);
@@ -165,7 +165,7 @@ void ReposTab::onFilterTextChanged(const QString& text)
     filter_model_->setFilterText(text.trimmed());
     filter_model_->sort(0);
     if (text.isEmpty()) {
-        repos_tree_->restoreExpandedCategries();
+        repos_tree_->restoreExpandedCategories();
     } else {
         repos_tree_->expandAll();
     }

@@ -112,6 +112,13 @@ bool isOSXLionOrGreater()
 namespace utils {
 namespace mac {
 
+void useDarkAppearance()
+{
+    if (@available(macOS 10.14, *)) {
+        NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    }
+}
+
 // another solution: hide dock icon when mainwindows is closed and show when
 // mainwindows is shown
 // http://stackoverflow.com/questions/16994331/multiprocessing-qt-app-how-can-i-limit-it-to-a-single-icon-in-the-macos-x-dock

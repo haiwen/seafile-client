@@ -40,14 +40,9 @@ const int kMarginBetweenFileNameAndStatusIcon = 5;
 
 const int kRefreshProgressInterval = 1000;
 
-const QColor kSelectedItemBackgroundcColor("#F9E0C7");
-const QColor kItemBackgroundColor("white");
-const QColor kItemBottomBorderColor("#ECECEC");
-const QColor kFileNameFontColor("black");
-const QColor kFontColor("#757575");
 const QString kProgressBarStyle("QProgressBar "
-        "{ border: 1px solid grey; border-radius: 2px; } "
-        "QProgressBar::chunk { background-color: #f0f0f0; width: 1px; }");
+        "{ border: 1px solid palette(mid); border-radius: 2px; } "
+        "QProgressBar::chunk { background-color: palette(highlight); width: 1px; }");
 
 enum {
     NOT_LOCKED = 0,
@@ -94,9 +89,9 @@ void FileTableViewDelegate::paint(QPainter *painter, const QStyleOptionViewItem 
     // draw item's background
     painter->save();
     if (option.state & QStyle::State_Selected)
-        painter->fillRect(option_rect, kSelectedItemBackgroundcColor);
+        painter->fillRect(option_rect, option.palette.highlight());
     else
-        painter->fillRect(option_rect, kItemBackgroundColor);
+        painter->fillRect(option_rect, option.palette.base());
     painter->restore();
 
     //
@@ -104,7 +99,7 @@ void FileTableViewDelegate::paint(QPainter *painter, const QStyleOptionViewItem 
     //
 
     // draw item's border for the first row only
-    static const QPen borderPen(kItemBottomBorderColor, 1);
+    const QPen borderPen(option.palette.mid(), 1);
     if (index.row() == 0) {
         painter->save();
         painter->setPen(borderPen);
@@ -166,7 +161,8 @@ void FileTableViewDelegate::paint(QPainter *painter, const QStyleOptionViewItem 
         // draw text
         QFont font = model->data(index, Qt::FontRole).value<QFont>();
         QRect rect(option_rect.topLeft() + QPoint(kMarginLeft + 2 * 2 + kColumnIconSize, -2), option_rect.size() - QSize(kColumnIconSize + kMarginLeft, 0));
-        painter->setPen(kFileNameFontColor);
+        painter->setPen(option.palette.color(option.state & QStyle::State_Selected
+                                              ? QPalette::HighlightedText : QPalette::Text));
         painter->setFont(font);
         painter->drawText(
             rect,
@@ -235,7 +231,8 @@ void FileTableViewDelegate::paint(QPainter *painter, const QStyleOptionViewItem 
         QFont font = model->data(index, Qt::FontRole).value<QFont>();
         QRect rect = option.rect.adjusted(9, -2, -1, 0);
         painter->save();
-        painter->setPen(kFontColor);
+        painter->setPen(option.palette.color(option.state & QStyle::State_Selected
+                                              ? QPalette::HighlightedText : QPalette::PlaceholderText));
         painter->setFont(font);
         painter->drawText(rect, Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, text);
         painter->restore();
@@ -1075,7 +1072,7 @@ QVariant FileTableModel::headerData(int section,
     }
 
     if (role == Qt::ForegroundRole) {
-        return QBrush(kFontColor);
+        return QApplication::palette().brush(QPalette::PlaceholderText);
     }
 
     return QVariant();

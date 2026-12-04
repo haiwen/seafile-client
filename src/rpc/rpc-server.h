@@ -20,6 +20,7 @@ public:
 
     class Client {
     public:
+        virtual ~Client() = default;
         virtual bool connect() = 0;
         virtual bool sendPingCommand(QString* resp) = 0;
         virtual bool sendActivateCommand() = 0;

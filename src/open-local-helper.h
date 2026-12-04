@@ -2,6 +2,8 @@
 #define SEAFILE_CLIENT_OPEN_LOCAL_FILE_HELPER_H
 
 #include <QObject>
+#include <QElapsedTimer>
+#include <QTimer>
 #include <QUrl>
 #include <QString>
 class Account;
@@ -18,15 +20,16 @@ public:
     QUrl generateLocalFileSeafileUrl(const QString& repo_id, const Account& account, const QString& path);
     QUrl generateLocalFileWebUrl(const QString& repo_id, const Account& account, const QString& path);
 
-    bool openLocalFile(const QUrl &url);
-
-    void setUrl(const QString &url) { url_ = url; }
-
     void handleOpenLocalFromCommandLine(const QString &url);
 
-    void checkPendingOpenLocalRequest();
-
     bool activateRunningInstance();
+
+public slots:
+    // True means the link was accepted, not that the system opened its target.
+    bool openLocalFile(const QUrl &url);
+
+private slots:
+    void checkPendingOpenLocalRequest();
 
 private:
     static OpenLocalHelper* singleton_;
@@ -35,8 +38,16 @@ private:
     ~OpenLocalHelper();
 
     void messageBox(const QString& msg);
+    void clearPendingRequest();
+    void failRequest(const QString &reason, const QString &message);
 
-    QString url_;
+    QString pending_repo_id_;
+    QString pending_path_;
+    quint64 request_id_ = 0;
+    QElapsedTimer pending_elapsed_;
+    QTimer retry_timer_;
+    QString last_wait_reason_;
+    bool processing_ = false;
 };
 
 

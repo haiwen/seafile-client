@@ -242,16 +242,24 @@ SeafileApplet::~SeafileApplet()
 #endif
 }
 
-void SeafileApplet::start()
+bool SeafileApplet::start()
 {
     refreshQss();
 
     configurator_->checkInit();
+    if (closingDown()) {
+        return false;
+    }
 
     initLog();
+    if (closingDown()) {
+        return false;
+    }
 
     qDebug("client id is %s", toCStr(getUniqueClientId()));
-    account_mgr_->start();
+    if (account_mgr_->start() < 0) {
+        return false;
+    }
 
     certs_mgr_->start();
 
@@ -284,6 +292,7 @@ void SeafileApplet::start()
             this, SLOT(onDaemonStarted()));
     connect(daemon_mgr_, SIGNAL(daemonRestarted()),
             this, SLOT(onDaemonRestarted()));
+    return true;
 }
 
 void SeafileApplet::onDaemonStarted()
@@ -558,7 +567,7 @@ void SeafileApplet::messageBox(const QString& msg, QWidget *parent)
     box.setWindowTitle(getBrand());
     box.setIcon(QMessageBox::Information);
     box.addButton(tr("OK"), QMessageBox::YesRole);
-    if (!parent) {
+    if (!parent && main_win_) {
         main_win_->showWindow();
     }
     box.setFocusPolicy(Qt::ClickFocus);

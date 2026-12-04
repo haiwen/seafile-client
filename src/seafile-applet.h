@@ -30,7 +30,7 @@ public:
     SeafileApplet();
     ~SeafileApplet();
 
-    void start();
+    bool start();
 
     void refreshQss();
 

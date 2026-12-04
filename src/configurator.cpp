@@ -39,6 +39,51 @@ inline QString getPreconfigureDirectory()
     return expandVars(expandUser(seafApplet->readPreconfigureEntry(kPreconfigureDirectory).toString()));
 }
 
+bool readConfiguredSeafileDir(const QString &ccnet_dir, QString *dir, bool *read_error = nullptr)
+{
+    if (read_error) {
+        *read_error = false;
+    }
+
+    const char *env = g_getenv("SEAFILE_DATA_DIR");
+    if (env) {
+        *dir = QString::fromUtf8(env);
+        return true;
+    }
+
+    QFile seafile_ini(QDir(ccnet_dir).filePath("seafile.ini"));
+    if (!seafile_ini.exists()) {
+        return false;
+    }
+    if (!seafile_ini.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        if (read_error) {
+            *read_error = true;
+        }
+        return false;
+    }
+
+    QTextStream input(&seafile_ini);
+#if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
+    input.setEncoding(QStringConverter::Utf8);
+#else
+    input.setCodec("UTF-8");
+#endif
+    const QString line = input.readLine();
+    if (seafile_ini.error() != QFileDevice::NoError ||
+        input.status() == QTextStream::ReadCorruptData) {
+        if (read_error) {
+            *read_error = true;
+        }
+        return false;
+    }
+    if (line.isNull()) {
+        return false;
+    }
+
+    *dir = line;
+    return true;
+}
+
 } // namespace
 
 
@@ -174,7 +219,11 @@ void Configurator::validateExistingConfig()
         return;
     }
 
-    if (readSeafileIni(&seafile_dir_) < 0 || !QDir(seafile_dir_).exists()) {
+    const int result = readSeafileIni(&seafile_dir_);
+    if (seafApplet->closingDown()) {
+        return;
+    }
+    if (result < 0 || !QDir(seafile_dir_).exists()) {
         initSeafile();
         return;
     }
@@ -193,38 +242,28 @@ void Configurator::validateExistingConfig()
     worktree_ = d.absolutePath();
 }
 
+bool Configurator::readExistingSeafileDir(QString *dir)
+{
+    QString path;
+    if (!readConfiguredSeafileDir(defaultCcnetDir(), &path) || path.isEmpty()) {
+        return false;
+    }
+
+    *dir = path;
+    return true;
+}
+
 int Configurator::readSeafileIni(QString *content)
 {
-    // First try SEAFILE_DATA_DIR
-    const char *env = g_getenv("SEAFILE_DATA_DIR");
-    if (env) {
-        *content = QString::fromUtf8(env);
+    bool read_error = false;
+    if (readConfiguredSeafileDir(ccnet_dir_, content, &read_error)) {
         return 0;
     }
-
-    QFile seafile_ini(QDir(ccnet_dir_).filePath("seafile.ini"));
-    if (!seafile_ini.exists()) {
-        return -1;
+    if (read_error) {
+        seafApplet->errorAndExit(tr("failed to read %1").arg(QDir(ccnet_dir_).filePath("seafile.ini")));
     }
 
-    if (!seafile_ini.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        seafApplet->errorAndExit(tr("failed to read %1").arg(seafile_ini.fileName()));
-    }
-
-    QTextStream input(&seafile_ini);
-#if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
-    input.setEncoding(QStringConverter::Utf8);
-#else
-    input.setCodec("UTF-8");
-
-#endif
-    if (input.atEnd()) {
-        return -1;
-    }
-
-    *content = input.readLine();
-
-    return 0;
+    return -1;
 }
 
 void Configurator::installCustomUrlHandler()

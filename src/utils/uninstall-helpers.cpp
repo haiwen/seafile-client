@@ -30,6 +30,7 @@
 #include <QMessageBox>
 #include <QIcon>
 #include <QMainWindow>
+#include <QScopedPointer>
 
 #include "utils/utils.h"
 #include "settings-mgr.h"
@@ -199,7 +200,7 @@ int get_seafile_data_dir(const QString& ccnet_dir, QString *ret)
 
 void do_ping()
 {
-    SeafileAppletRpcServer::Client *client = SeafileAppletRpcServer::getClient();
+    QScopedPointer<SeafileAppletRpcServer::Client> client(SeafileAppletRpcServer::getClient());
     if (!client->connect()) {
         printf ("failed to connect to applet rpc server\n");
         return;
@@ -214,7 +215,7 @@ void do_ping()
 
 void do_stop()
 {
-    SeafileAppletRpcServer::Client *client = SeafileAppletRpcServer::getClient();
+    QScopedPointer<SeafileAppletRpcServer::Client> client(SeafileAppletRpcServer::getClient());
     if (!client->connect()) {
         printf ("failed to connect to applet rpc server\n");
         return;

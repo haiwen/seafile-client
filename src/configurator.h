@@ -23,6 +23,9 @@ public:
     bool firstUse() const { return first_use_; }
 
 public:
+    // Read a non-empty configured path without initializing or validating it.
+    // On failure, leave dir unchanged.
+    static bool readExistingSeafileDir(QString *dir);
     static void installCustomUrlHandler();
 
 private slots:

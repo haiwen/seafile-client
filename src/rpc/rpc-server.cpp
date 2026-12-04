@@ -7,6 +7,7 @@
 #include "searpc-marshal.h"
 
 #include <QCoreApplication>
+#include <QDir>
 
 #include "utils/utils.h"
 #include "seafile-applet.h"
@@ -30,13 +31,16 @@ const char *kSeafileAppletSockName = "seafile_client.sock";
 #endif
 const char *kSeafileAppletRpcService = "seafile-client-rpcserver";
 
-QString getAppletRpcPipePath()
+QString getAppletRpcPipePath(const QString &seafile_dir)
 {
 #if defined(Q_OS_WIN32)
+    Q_UNUSED(seafile_dir);
     return utils::win::getLocalPipeName(kSeafileAppletSockName).c_str();
 #else
-    seafApplet->configurator()->checkInit();
-    return QDir(seafApplet->configurator()->seafileDir()).filePath(kSeafileAppletSockName);
+    if (seafile_dir.isEmpty() || !QDir(seafile_dir).exists()) {
+        return QString();
+    }
+    return QDir(seafile_dir).filePath(kSeafileAppletSockName);
 #endif
 }
 
@@ -65,7 +69,7 @@ handle_exit_command (GError **error)
 int
 handle_open_seafile_url_command (const char *url, GError **error)
 {
-    qWarning("[rpc server] opening seafile url %s", url);
+    qInfo("[OpenLocal] Received a forwarded link.");
     RpcServerProxy::instance()->proxyOpenSeafileUrlCommand(QUrl::fromEncoded(url));
     return 0;
 }
@@ -100,20 +104,39 @@ void register_rpc_service ()
 
 SearpcClient *createSearpcClientWithPipeTransport(const char *rpc_service)
 {
-    SearpcNamedPipeClient *pipe_client;
-    pipe_client = searpc_create_named_pipe_client(toCStr(getAppletRpcPipePath()));
-    int ret = searpc_named_pipe_client_connect(pipe_client);
-    SearpcClient *c = searpc_client_with_named_pipe_transport(pipe_client, rpc_service);
-    if (ret < 0) {
-        searpc_free_client_with_pipe_transport(c);
+    QString seafile_dir;
+#if !defined(Q_OS_WIN32)
+    if (!Configurator::readExistingSeafileDir(&seafile_dir)) {
         return nullptr;
     }
-    return c;
+#endif
+    const QString pipe_path = getAppletRpcPipePath(seafile_dir);
+    if (pipe_path.isEmpty()) {
+        return nullptr;
+    }
+    SearpcNamedPipeClient *pipe_client;
+    pipe_client = searpc_create_named_pipe_client(toCStr(pipe_path));
+    int ret = searpc_named_pipe_client_connect(pipe_client);
+    if (ret < 0) {
+        // Failed connections have no open pipe to close.
+        g_free(pipe_client);
+        return nullptr;
+    }
+    return searpc_client_with_named_pipe_transport(pipe_client, rpc_service);
 }
 
 class AppletRpcClient : public SeafileAppletRpcServer::Client {
 public:
+    ~AppletRpcClient() override {
+        if (seafile_rpc_client_) {
+            searpc_free_client_with_pipe_transport(seafile_rpc_client_);
+        }
+    }
+
     bool connect() {
+        if (seafile_rpc_client_) {
+            return true;
+        }
         seafile_rpc_client_ = createSearpcClientWithPipeTransport(kSeafileAppletRpcService);
         if (!seafile_rpc_client_) {
             return false;
@@ -134,6 +157,7 @@ public:
             return false;
         }
         *resp = ret;
+        g_free(ret);
         return true;
     }
 
@@ -184,7 +208,7 @@ public:
         return true;
     }
 private:
-    SearpcClient *seafile_rpc_client_;
+    SearpcClient *seafile_rpc_client_ = nullptr;
 
 };
 
@@ -200,16 +224,27 @@ SINGLETON_IMPL(SeafileAppletRpcServer)
 SeafileAppletRpcServer::SeafileAppletRpcServer()
 : priv_(new SeafileAppletRpcServerPriv)
 {
-    priv_->pipe_server = searpc_create_named_pipe_server(toCStr(getAppletRpcPipePath()));
+    priv_->pipe_server = nullptr;
+    QString seafile_dir;
+#if !defined(Q_OS_WIN32)
+    seafile_dir = seafApplet->configurator()->seafileDir();
+#endif
+    const QString pipe_path = getAppletRpcPipePath(seafile_dir);
+    if (!pipe_path.isEmpty()) {
+        priv_->pipe_server = searpc_create_named_pipe_server(toCStr(pipe_path));
+    }
 
     RpcServerProxy *proxy = RpcServerProxy::instance();
     connect(
-        proxy, SIGNAL(activateCommand()), this, SLOT(handleActivateCommand()));
-    connect(proxy, SIGNAL(exitCommand()), this, SLOT(handleExitCommand()));
+        proxy, SIGNAL(activateCommand()), this, SLOT(handleActivateCommand()),
+        Qt::QueuedConnection);
+    connect(proxy, SIGNAL(exitCommand()), this, SLOT(handleExitCommand()),
+            Qt::QueuedConnection);
     connect(proxy,
             SIGNAL(openSeafileUrlCommand(const QUrl &)),
             this,
-            SLOT(handleOpenSeafileUrlCommand(const QUrl &)));
+            SLOT(handleOpenSeafileUrlCommand(const QUrl &)),
+            Qt::QueuedConnection);
 }
 
 SeafileAppletRpcServer::~SeafileAppletRpcServer()
@@ -218,13 +253,16 @@ SeafileAppletRpcServer::~SeafileAppletRpcServer()
 
 void SeafileAppletRpcServer::start()
 {
-    register_rpc_service();
-    qWarning("starting applet rpc service");
-    if (searpc_named_pipe_server_start(priv_->pipe_server) < 0) {
-        qWarning("failed to start rpc service");
+    if (!priv_->pipe_server) {
+        qWarning("[OpenLocal] Could not start the applet RPC service: the data folder is unavailable.");
         seafApplet->errorAndExit("failed to initialize");
-    } else {
-        qWarning("applet rpc service started");
+        return;
+    }
+    register_rpc_service();
+    qInfo("[rpc server] Starting the applet RPC service.");
+    if (searpc_named_pipe_server_start(priv_->pipe_server) < 0) {
+        qWarning("[rpc server] Failed to start the applet RPC service.");
+        seafApplet->errorAndExit("failed to initialize");
     }
 }
 
@@ -235,6 +273,10 @@ SeafileAppletRpcServer::Client* SeafileAppletRpcServer::getClient()
 
 void SeafileAppletRpcServer::handleActivateCommand()
 {
+    if (!seafApplet || !seafApplet->mainWindow()) {
+        qWarning("[rpc server] Cannot activate the client: the main window is not ready.");
+        return;
+    }
     seafApplet->mainWindow()->showWindow();
 }
 

@@ -6,6 +6,7 @@
 
 #include <glib-object.h>
 #include <cstdio>
+#include <cstdlib>
 
 #include "i18n.h"
 #include "crash-handler.h"
@@ -27,6 +28,8 @@
 #define APPNAME "seafile-applet"
 
 namespace {
+bool open_local_file = false;
+
 void initGlib()
 {
 #if !GLIB_CHECK_VERSION(2, 35, 0)
@@ -117,6 +120,7 @@ void handleCommandLineOption(const QApplication &app)
         exit(0);
     }
     if (parser.isSet("f")) {
+        open_local_file = true;
         OpenLocalHelper::instance()->handleOpenLocalFromCommandLine(parser.value("f"));
     }
 }
@@ -178,6 +182,13 @@ int main(int argc, char *argv[])
 
     // count if we have any instance running now. if more than one, exit
     if (count_process(APPNAME) > 1) {
+        if (open_local_file) {
+            qWarning("[OpenLocal] Another client is running or starting. This link-opening process will exit without starting the daemon.");
+            QMessageBox::warning(nullptr, getBrand(),
+                                 QObject::tr("%1 Client is already running or starting. Please try opening the link again shortly.").arg(getBrand()),
+                                 QMessageBox::Ok);
+            return -1;
+        }
         if (OpenLocalHelper::instance()->activateRunningInstance()) {
             printf("Activated running instance of seafile client\n");
             return 0;
@@ -192,7 +203,9 @@ int main(int argc, char *argv[])
     awesome = new QtAwesome(qApp);
     awesome->initFontAwesome();
 
-    seafApplet->start();
+    if (!seafApplet->start()) {
+        return EXIT_FAILURE;
+    }
 
     // qWarning("globalDevicePixelRatio() = %f\n", globalDevicePixelRatio());
     // printf("globalDevicePixelRatio() = %f\n", globalDevicePixelRatio());

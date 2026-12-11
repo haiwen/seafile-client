@@ -69,17 +69,13 @@ void addNewColumnToAccountsTable(struct sqlite3* db, const QString& name, const 
 
 bool compareAccount(const Account& a, const Account& b)
 {
-    if (!a.isValid()) {
-        return false;
-    } else if (!b.isValid()) {
-        return true;
-    } else if (a.lastVisited < b.lastVisited) {
-        return false;
-    } else if (a.lastVisited > b.lastVisited) {
-        return true;
+    bool va = a.isValid();
+    bool vb = b.isValid();
+    if (va != vb) {
+        return va;
     }
 
-    return true;
+    return a.lastVisited > b.lastVisited;
 }
 
 struct UserData {

@@ -57,6 +57,7 @@ private slots:
     void showRepoDetail();
     void openLocalFolder();
     void ignoreLocalFolder();
+    void manageExclusions();
     void viewRepoOnWeb();
     void shareRepoToUser();
     void shareRepoToGroup();
@@ -115,6 +116,7 @@ private:
     QAction *open_local_folder_action_;
     QAction *open_local_folder_toolbar_action_;
     QAction *ignore_folder_action_;
+    QAction *manage_exclusions_action_;
     QAction *unsync_action_;
     QAction *view_on_web_action_;
     QAction *share_repo_to_user_action_;

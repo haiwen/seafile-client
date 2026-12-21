@@ -20,6 +20,8 @@ namespace ignore_folder {
 const char kIgnoreFileName[] = "seafile-ignore.txt";
 // Daemon reads lines with fgets into SEAF_PATH_MAX (4096) bytes, worktree included.
 const int kMaxLineBytes = 4096;
+// Bounds memory on the UI thread even for a malformed or growing file.
+const qint64 kMaxFileBytes = 4 * 1024 * 1024;
 
 inline bool isLinkLike(const QFileInfo& fi)
 {
@@ -130,10 +132,8 @@ inline FileState readIgnoreFile(const QString& worktree)
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly))
         return state;
-    // Bound memory on the UI thread even for a malformed or growing file.
-    constexpr qint64 maxBytes = 4 * 1024 * 1024;
-    state.bytes = f.read(maxBytes + 1);
-    if (state.bytes.size() > maxBytes || !f.atEnd())
+    state.bytes = f.read(kMaxFileBytes + 1);
+    if (state.bytes.size() > kMaxFileBytes || !f.atEnd())
         return state;
     if (f.error() != QFileDevice::NoError)
         return state;
@@ -150,6 +150,28 @@ inline bool hasRule(const QByteArray& bytes, const QString& rule)
             return true;
     }
     return false;
+}
+
+// Atomically replaces the ignore file with out, but only while it still
+// matches `expected`, the state the user confirmed against.
+inline bool writeIgnoreFile(const QString& worktree, const QByteArray& out,
+                            const FileState& expected)
+{
+    if (out.size() > kMaxFileBytes || !expected.ok || !(readIgnoreFile(worktree) == expected))
+        return false;
+    QSaveFile f(ignoreFilePath(worktree));
+    if (!f.open(QIODevice::WriteOnly))
+        return false;
+    if (f.write(out) != out.size()) {
+        f.cancelWriting();
+        return false;
+    }
+    // An external editor can still race the final atomic rename.
+    if (!(readIgnoreFile(worktree) == expected)) {
+        f.cancelWriting();
+        return false;
+    }
+    return f.commit();
 }
 
 enum AppendResult { Appended, AlreadyListed, Failed };
@@ -171,20 +193,7 @@ inline AppendResult appendRule(const QString& worktree, const QString& rule,
     if (!out.isEmpty() && !out.endsWith('\n'))
         out += eol;
     out += rule.toUtf8() + eol;
-
-    QSaveFile f(ignoreFilePath(worktree));
-    if (!f.open(QIODevice::WriteOnly))
-        return Failed;
-    if (f.write(out) != out.size()) {
-        f.cancelWriting();
-        return Failed;
-    }
-    // An external editor can still race the final atomic rename.
-    if (!(readIgnoreFile(worktree) == expected)) {
-        f.cancelWriting();
-        return Failed;
-    }
-    return f.commit() ? Appended : Failed;
+    return writeIgnoreFile(worktree, out, expected) ? Appended : Failed;
 }
 
 } // namespace ignore_folder

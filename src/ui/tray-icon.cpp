@@ -26,6 +26,7 @@
 #include "server-status-service.h"
 #include "api/commit-details.h"
 #include "sync-errors-dialog.h"
+#include "activity-dialog.h"
 #include "account-mgr.h"
 #include "filebrowser/progress-dialog.h"
 
@@ -171,6 +172,9 @@ void SeafileTrayIcon::createActions()
     settings_action_ = new QAction(tr("Settings"), this);
     connect(settings_action_, SIGNAL(triggered()), this, SLOT(showSettingsWindow()));
 
+    activity_action_ = new QAction(tr("Activity and diagnostics..."), this);
+    connect(activity_action_, SIGNAL(triggered()), this, SLOT(showActivityDialog()));
+
     open_seafile_folder_action_ = new QAction(tr("Open %1 &folder").arg(getBrand()), this);
     open_seafile_folder_action_->setStatusTip(tr("open %1 folder").arg(getBrand()));
     connect(open_seafile_folder_action_, SIGNAL(triggered()), this, SLOT(openSeafileFolder()));
@@ -210,6 +214,7 @@ void SeafileTrayIcon::createContextMenu()
     context_menu_->addAction(show_main_window_action_);
     context_menu_->addAction(open_seafile_folder_action_);
     context_menu_->addAction(settings_action_);
+    context_menu_->addAction(activity_action_);
     context_menu_->addSeparator();
     context_menu_->addAction(open_log_directory_action_);
  #if defined(Q_OS_WIN32)
@@ -266,6 +271,7 @@ void SeafileTrayIcon::createGlobalMenuBar()
     global_menu_->addAction(show_main_window_action_);
     global_menu_->addAction(open_seafile_folder_action_);
     global_menu_->addAction(settings_action_);
+    global_menu_->addAction(activity_action_);
     global_menu_->addAction(open_log_directory_action_);
     //global_menu_->addAction(upload_log_directory_action_);
     global_menu_->addAction(show_sync_errors_action_);
@@ -738,4 +744,14 @@ void SeafileTrayIcon::showSyncErrorsDialog()
     sync_errors_dialog_->show();
     sync_errors_dialog_->raise();
     sync_errors_dialog_->activateWindow();
+}
+
+void SeafileTrayIcon::showActivityDialog()
+{
+    if (!activity_dialog_) {
+        activity_dialog_ = new ActivityDialog([this] { showSyncErrorsDialog(); });
+    }
+    activity_dialog_->show();
+    activity_dialog_->raise();
+    activity_dialog_->activateWindow();
 }

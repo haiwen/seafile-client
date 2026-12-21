@@ -17,6 +17,7 @@ class TrayNotificationManager;
 #endif
 class AboutDialog;
 class SyncErrorsDialog;
+class ActivityDialog;
 class SeafileTrayIcon : public QSystemTrayIcon {
     Q_OBJECT
 
@@ -82,6 +83,7 @@ private slots:
     void onMessageClicked();
 
     void showSyncErrorsDialog();
+    void showActivityDialog();
 
 private:
     Q_DISABLE_COPY(SeafileTrayIcon)
@@ -105,6 +107,7 @@ private:
     QAction *quit_action_;
     QAction *show_main_window_action_;
     QAction *settings_action_;
+    QAction *activity_action_;
     QAction *open_seafile_folder_action_;
     QAction *open_log_directory_action_;
     QAction *shellext_fix_action_;
@@ -149,6 +152,7 @@ private:
 
     SyncErrorsDialog *sync_errors_dialog_;
     AboutDialog *about_dialog_;
+    ActivityDialog *activity_dialog_ = nullptr;
     LogDirUploader *log_dir_uploader_;
     bool have_sync_errors_  = false;
 };

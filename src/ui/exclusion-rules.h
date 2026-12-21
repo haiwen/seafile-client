@@ -166,6 +166,27 @@ inline QString addFolderRules(const QString& text, const QStringList& folders)
     return out;
 }
 
+// Suggests a rule for a change burst reported in folder (library relative,
+// "." for the root): the first developer preset folder on the path, else the
+// folder itself. Empty when ruleForFolder would refuse it.
+inline QString suggestedBurstRule(const QString& worktree, const QString& folder)
+{
+    const QStringList parts = QDir::fromNativeSeparators(folder).split('/', Qt::SkipEmptyParts);
+    if (parts.isEmpty() || parts == QStringList{"."})
+        return QString();
+    QStringList known;
+    for (const Preset& preset : developerPresets())
+        known << preset.folders;
+    int n = parts.size();
+    for (int i = 0; i < parts.size(); i++) {
+        if (known.contains(parts.at(i))) {
+            n = i + 1;
+            break;
+        }
+    }
+    return ruleForFolder(worktree, worktree + "/" + parts.mid(0, n).join('/'));
+}
+
 } // namespace ignore_folder
 
 #endif // SEAFILE_CLIENT_EXCLUSION_RULES_H

@@ -11,6 +11,10 @@ ditto "$app" "$tmp/moved/Seafile Client.app"
 moved="$tmp/moved/Seafile Client.app"
 codesign --verify --deep --strict "$moved"
 
+mkdir -p "$tmp/home"
+env -i HOME="$tmp/home" CFFIXED_USER_HOME="$tmp/home" PATH=/usr/bin:/bin \
+    QT_QPA_PLATFORM=offscreen "$moved/Contents/MacOS/seafile-applet" --verify-bundle
+
 set +e
 out=$(env -i HOME="$tmp/home" PATH=/usr/bin:/bin "$moved/Contents/Resources/seaf-daemon" -v 2>&1)
 rc=$?

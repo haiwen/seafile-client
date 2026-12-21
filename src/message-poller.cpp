@@ -156,6 +156,7 @@ void MessagePoller::processNotification(const SyncNotification& notification)
                               .arg(changes).arg(seconds);
         if (!folder.isEmpty() && folder != ".")
             message += tr("\nLatest change in %1").arg(folder);
+        seafApplet->trayIcon()->setLastBurst(id, folder);
         seafApplet->trayIcon()->showMessage(title, message, id, QString(),
                                              QString(), QSystemTrayIcon::Warning);
     } else if (type == "sync.error") {

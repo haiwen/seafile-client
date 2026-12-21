@@ -25,7 +25,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SYSTEM_PREFIXES = ("/usr/lib/", "/System/")
 EXE_RPATH = "@executable_path/../Frameworks"
 # Qt plugins macdeployqt ships for a QtWidgets + QtNetwork app. platforms is mandatory.
-REQUIRED_PLUGINS = ["platforms/libqcocoa.dylib"]
+REQUIRED_PLUGINS = ["platforms/libqcocoa.dylib", "platforms/libqoffscreen.dylib"]
 OPTIONAL_PLUGIN_DIRS = ["styles", "imageformats", "iconengines", "tls", "networkinformation"]
 # libqpdf drags in QtPdf/QtQml/QtQuick, which the client never uses.
 SKIP_PLUGINS = {"imageformats/libqpdf.dylib"}
@@ -183,12 +183,20 @@ def build(applet, daemon, app):
         raise SystemExit(f"refusing to overwrite existing {app}")
     info_plist = os.path.join(REPO, "Info.plist")
     with open(info_plist, "rb") as f:
-        exe_name = plistlib.load(f)["CFBundleExecutable"]
+        info = plistlib.load(f)
+        exe_name = info["CFBundleExecutable"]
 
     b = Bundler(app)
     c = b.contents
     os.makedirs(os.path.join(c, "Resources"))
-    shutil.copy2(info_plist, os.path.join(c, "Info.plist"))
+    # A local build must not claim the official app's URL handler or updater.
+    info["CFBundleIdentifier"] = "local.hanzhi227.seafile-client"
+    info["CFBundleName"] = "Seafile Local"
+    info["LSMinimumSystemVersion"] = "27.2"
+    for key in ("LSMinimumSystemVersionByArchitecture", "SUFeedURL", "CFBundleURLTypes"):
+        info.pop(key, None)
+    with open(os.path.join(c, "Info.plist"), "wb") as f:
+        plistlib.dump(info, f)
     with open(os.path.join(c, "PkgInfo"), "w") as f:
         f.write("APPL????")
 
@@ -274,7 +282,7 @@ def verify(app, forbidden):
                 bad.append(f"{p}: non-relocatable dep {dep}")
             elif not os.path.exists(os.path.join(app, "Contents", "Frameworks", dep[len("@rpath/"):])):
                 bad.append(f"{p}: {dep} not in Contents/Frameworks")
-        for line in run("otool", "-L", p).splitlines() + rps:
+        for line in run("otool", "-L", p).splitlines()[1:] + rps:
             for f in forbidden:
                 if f and f in line:
                     bad.append(f"{p}: references {f}: {line.strip()}")

@@ -1,4 +1,8 @@
 #include <QApplication>
+#include <QSslSocket>
+#include <QTemporaryDir>
+#include "ui/manage-exclusions-dialog.h"
+#include "ui/activity-dialog.h"
 #include <QCommandLineParser>
 #include <QMessageBox>
 #include <QWidget>
@@ -155,6 +159,22 @@ int main(int argc, char *argv[])
     Application app(argc, argv);
 #else
     QApplication app(argc, argv);
+#endif
+
+#if defined(Q_OS_MACOS)
+    // Exercise the relocated Qt plugins and widgets without creating an
+    // applet, connecting to a live profile, or stopping another daemon.
+    if (app.arguments().contains("--verify-bundle")) {
+        QTemporaryDir worktree;
+        if (!worktree.isValid() || !QSslSocket::supportsSsl())
+            return 2;
+        ManageExclusionsDialog rules(worktree.path());
+        ActivityDialog activity([] {});
+        if (!rules.isLoaded() || !QFileInfo(RESOURCE_PATH("seaf-daemon")).isExecutable())
+            return 3;
+        printf("Bundle check passed (%s)\n", qPrintable(app.platformName()));
+        return 0;
+    }
 #endif
 
     // don't quit even if the last windows is closed

@@ -153,6 +153,26 @@ public:
         editor_->setTextCursor(cursor);
     }
 
+    // Appends rule unsaved and selects it, so nothing changes until Save.
+    void suggestRule(const QString& rule)
+    {
+        if (!loaded_ || rule.isEmpty())
+            return;
+        path_edit_->setText(rule);
+        const QString text = rulesText();
+        if (ignore_folder::hasRule(text.toUtf8(), rule))
+            return;
+        QTextCursor cursor(editor_->document());
+        cursor.movePosition(QTextCursor::End);
+        if (!text.isEmpty() && !text.endsWith('\n'))
+            cursor.insertText("\n");
+        const int start = cursor.position();
+        cursor.insertText(rule + "\n");
+        cursor.setPosition(start);
+        cursor.setPosition(start + rule.size(), QTextCursor::KeepAnchor);
+        editor_->setTextCursor(cursor);
+    }
+
 private:
     void updatePresetButton()
     {

@@ -67,6 +67,33 @@ private slots:
         QVERIFY(d.result_label_->text().isEmpty());
     }
 
+    void burstRuleStopsAtPresetFolder() {
+        QVERIFY(QDir().mkpath(root_ + "/web/node_modules/pkg/lib"));
+        QVERIFY(QDir().mkpath(root_ + "/photos/2026"));
+        QCOMPARE(ignore_folder::suggestedBurstRule(root_, "web/node_modules/pkg/lib"), QString("web/node_modules/"));
+        QCOMPARE(ignore_folder::suggestedBurstRule(root_, "photos/2026"), QString("photos/2026/"));
+        QVERIFY(ignore_folder::suggestedBurstRule(root_, ".").isEmpty());
+        QVERIFY(ignore_folder::suggestedBurstRule(root_, "").isEmpty());
+        QVERIFY(ignore_folder::suggestedBurstRule(root_, "gone/away").isEmpty());
+        QVERIFY(ignore_folder::suggestedBurstRule(root_, "../outside").isEmpty());
+    }
+
+    void suggestedRuleIsSelectedButNotSaved() {
+        writeIgnore("custom/");
+        ManageExclusionsDialog d(root_);
+        d.suggestRule("web/node_modules/");
+        QCOMPARE(d.rulesText(), QString("custom/\nweb/node_modules/\n"));
+        QCOMPARE(d.editor_->textCursor().selectedText(), QString("web/node_modules/"));
+        QCOMPARE(d.path_edit_->text(), QString("web/node_modules/"));
+        QCOMPARE(d.result_label_->text(), QString("Ignored"));
+        QCOMPARE(readIgnore(), QByteArray("custom/"));
+        d.suggestRule("web/node_modules/");
+        d.suggestRule("");
+        QCOMPARE(d.rulesText(), QString("custom/\nweb/node_modules/\n"));
+        QVERIFY(d.save());
+        QCOMPARE(readIgnore(), QByteArray("custom/\nweb/node_modules/\n"));
+    }
+
     void unchangedSaveDoesNotCreateFile() {
         ManageExclusionsDialog d(root_);
         QVERIFY(d.save());

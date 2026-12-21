@@ -30,6 +30,8 @@
 #include "message-poller.h"
 #include "account-mgr.h"
 #include "filebrowser/progress-dialog.h"
+#include "manage-exclusions-dialog.h"
+#include "pause-schedule.h"
 
 #include "tray-icon.h"
 #if defined(Q_OS_MACOS)
@@ -154,12 +156,38 @@ void SeafileTrayIcon::start()
     refresh_timer_->start(kRefreshInterval);
     sync_errors_dialog_ = new SyncErrorsDialog;
     sync_errors_dialog_->updateErrors();
+
+    // The daemon starts with auto sync on, so only a still-pending timed pause is re-applied.
+    const qint64 secs = QSettings().value(pause_schedule::kResumeAtKey).toLongLong();
+    const QDateTime resume_at = QDateTime::fromSecsSinceEpoch(secs);
+    if (secs > 0 && resume_at > QDateTime::currentDateTime()) {
+        qDebug("restoring sync pause until %s", qUtf8Printable(resume_at.toString(Qt::ISODate)));
+        pauseSyncing(resume_at);
+    } else {
+        setResumeAt(QDateTime());
+    }
 }
 
 void SeafileTrayIcon::createActions()
 {
-    disable_auto_sync_action_ = new QAction(tr("Disable auto sync"), this);
+    disable_auto_sync_action_ = new QAction(tr("Until I resume"), this);
     connect(disable_auto_sync_action_, SIGNAL(triggered()), this, SLOT(disableAutoSync()));
+
+    pause_menu_ = new QMenu(tr("Pause syncing"));
+    pause_menu_->addAction(tr("For 15 minutes"), this, [this] {
+        pauseSyncing(QDateTime::currentDateTime().addSecs(15 * 60));
+    });
+    pause_menu_->addAction(tr("For 1 hour"), this, [this] {
+        pauseSyncing(QDateTime::currentDateTime().addSecs(60 * 60));
+    });
+    pause_menu_->addAction(tr("Until tomorrow"), this, [this] {
+        pauseSyncing(pause_schedule::untilTomorrow(QDateTime::currentDateTime()));
+    });
+    pause_menu_->addAction(disable_auto_sync_action_);
+
+    review_burst_action_ = new QAction(tr("Review last burst…"), this);
+    review_burst_action_->setVisible(false);
+    connect(review_burst_action_, SIGNAL(triggered()), this, SLOT(reviewLastBurst()));
 
     enable_auto_sync_action_ = new QAction(tr("Enable auto sync"), this);
     connect(enable_auto_sync_action_, SIGNAL(triggered()), this, SLOT(enableAutoSync()));
@@ -221,6 +249,7 @@ void SeafileTrayIcon::createContextMenu()
     context_menu_->addAction(settings_action_);
     context_menu_->addAction(activity_action_);
     context_menu_->addAction(review_uploads_action_);
+    context_menu_->addAction(review_burst_action_);
     context_menu_->addSeparator();
     context_menu_->addAction(open_log_directory_action_);
  #if defined(Q_OS_WIN32)
@@ -235,7 +264,7 @@ void SeafileTrayIcon::createContextMenu()
     context_menu_->addAction(open_help_action_);
     context_menu_->addSeparator();
     context_menu_->addAction(enable_auto_sync_action_);
-    context_menu_->addAction(disable_auto_sync_action_);
+    context_menu_->addMenu(pause_menu_);
     context_menu_->addSeparator();
     context_menu_->addAction(quit_action_);
 
@@ -245,13 +274,14 @@ void SeafileTrayIcon::createContextMenu()
 
 void SeafileTrayIcon::prepareContextMenu()
 {
-    if (seafApplet->settingsManager()->autoSync()) {
-        enable_auto_sync_action_->setVisible(false);
-        disable_auto_sync_action_->setVisible(true);
-    } else {
-        enable_auto_sync_action_->setVisible(true);
-        disable_auto_sync_action_->setVisible(false);
-    }
+    const bool auto_sync = seafApplet->settingsManager()->autoSync();
+    enable_auto_sync_action_->setVisible(!auto_sync);
+    pause_menu_->menuAction()->setVisible(auto_sync);
+    enable_auto_sync_action_->setText(
+        resume_at_.isValid()
+            ? tr("Resume syncing (paused until %1)")
+                  .arg(pause_schedule::deadlineText(resume_at_, QDateTime::currentDateTime()))
+            : tr("Enable auto sync"));
 
     std::vector<SyncError> errors;
     bool success = seafApplet->rpcClient()->getSyncErrors(&errors, 0, 1);
@@ -279,12 +309,13 @@ void SeafileTrayIcon::createGlobalMenuBar()
     global_menu_->addAction(settings_action_);
     global_menu_->addAction(activity_action_);
     global_menu_->addAction(review_uploads_action_);
+    global_menu_->addAction(review_burst_action_);
     global_menu_->addAction(open_log_directory_action_);
     //global_menu_->addAction(upload_log_directory_action_);
     global_menu_->addAction(show_sync_errors_action_);
     global_menu_->addSeparator();
     global_menu_->addAction(enable_auto_sync_action_);
-    global_menu_->addAction(disable_auto_sync_action_);
+    global_menu_->addMenu(pause_menu_);
 
     global_menubar_ = new QMenuBar(0);
     global_menubar_->addMenu(global_menu_);
@@ -633,12 +664,60 @@ void SeafileTrayIcon::onActivated(QSystemTrayIcon::ActivationReason reason)
 
 void SeafileTrayIcon::disableAutoSync()
 {
-    seafApplet->settingsManager()->setAutoSync(false);
+    pauseSyncing(QDateTime());
 }
 
 void SeafileTrayIcon::enableAutoSync()
 {
     seafApplet->settingsManager()->setAutoSync(true);
+    if (seafApplet->settingsManager()->autoSync())
+        setResumeAt(QDateTime());
+}
+
+// An invalid resume_at pauses until the user resumes.
+void SeafileTrayIcon::pauseSyncing(const QDateTime& resume_at)
+{
+    seafApplet->settingsManager()->setAutoSync(false);
+    if (!seafApplet->settingsManager()->autoSync())
+        setResumeAt(resume_at);
+}
+
+void SeafileTrayIcon::setResumeAt(const QDateTime& resume_at)
+{
+    resume_at_ = resume_at;
+    QSettings settings;
+    if (resume_at.isValid())
+        settings.setValue(pause_schedule::kResumeAtKey, resume_at.toSecsSinceEpoch());
+    else
+        settings.remove(pause_schedule::kResumeAtKey);
+}
+
+void SeafileTrayIcon::setLastBurst(const QString& repo_id, const QString& folder)
+{
+    burst_repo_id_ = repo_id;
+    burst_folder_ = folder;
+    review_burst_action_->setVisible(true);
+}
+
+void SeafileTrayIcon::reviewLastBurst()
+{
+    LocalRepo repo;
+    if (seafApplet->rpcClient()->getLocalRepo(burst_repo_id_, &repo) != 0 ||
+        !repo.isValid() || repo.worktree_invalid) {
+        qWarning("library %s of the last change burst is not available", toCStr(burst_repo_id_));
+        return;
+    }
+    ManageExclusionsDialog dialog(repo.worktree);
+    if (!dialog.isLoaded()) {
+        qWarning("could not load exclusions for library %s", toCStr(repo.id));
+        seafApplet->warningBox(ManageExclusionsDialog::errorText());
+        return;
+    }
+    dialog.suggestRule(ignore_folder::suggestedBurstRule(repo.worktree, burst_folder_));
+    dialog.show();
+    dialog.raise();
+    dialog.activateWindow();
+    dialog.exec();
 }
 
 void SeafileTrayIcon::quitSeafile()
@@ -648,13 +727,22 @@ void SeafileTrayIcon::quitSeafile()
 
 void SeafileTrayIcon::refreshTrayIcon()
 {
+    // Checked on this 1s wall-clock tick rather than a long QTimer, which stalls while the Mac sleeps.
+    if (resume_at_.isValid() && QDateTime::currentDateTime() >= resume_at_) {
+        qDebug("timed sync pause is over, resuming");
+        enableAutoSync();
+    }
+
     if (rotate_timer_->isActive()) {
         return;
     }
 
     if (!seafApplet->settingsManager()->autoSync()) {
         setState(STATE_DAEMON_AUTOSYNC_DISABLED,
-                 tr("auto sync is disabled"));
+                 resume_at_.isValid()
+                     ? tr("Paused until %1")
+                           .arg(pause_schedule::deadlineText(resume_at_, QDateTime::currentDateTime()))
+                     : tr("auto sync is disabled"));
         return;
     }
 
@@ -711,6 +799,11 @@ void SeafileTrayIcon::onMessageClicked()
     }
     if (repo_id_.isEmpty())
         return;
+    // Burst (and upload hold) notifications carry no commit.
+    if (commit_id_.isEmpty() && repo_id_ == burst_repo_id_) {
+        reviewLastBurst();
+        return;
+    }
     LocalRepo repo;
     if (seafApplet->rpcClient()->getLocalRepo(repo_id_, &repo) != 0 ||
         !repo.isValid() || repo.worktree_invalid)

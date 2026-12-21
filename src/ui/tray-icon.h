@@ -4,6 +4,7 @@
 #include <QSystemTrayIcon>
 #include <QHash>
 #include <QQueue>
+#include <QDateTime>
 
 #include "account.h"
 #include "log-uploader.h"
@@ -56,6 +57,9 @@ public:
 
     bool haveSyncError() const { return have_sync_errors_; }
 
+    // Remembers the latest change burst for "Review last burst" and its notification.
+    void setLastBurst(const QString& repo_id, const QString& folder);
+
 public slots:
     void showSettingsWindow();
     void slotSyncErrorUpdate();
@@ -63,6 +67,7 @@ public slots:
 private slots:
     void disableAutoSync();
     void enableAutoSync();
+    void reviewLastBurst();
     void quitSeafile();
     void onActivated(QSystemTrayIcon::ActivationReason);
     void prepareContextMenu();
@@ -91,6 +96,8 @@ private:
     void createActions();
     void createContextMenu();
     void createGlobalMenuBar();
+    void pauseSyncing(const QDateTime& resume_at);
+    void setResumeAt(const QDateTime& resume_at);
 
     QIcon stateToIcon(TrayState state);
     QIcon getIcon(const QString& name);
@@ -104,6 +111,8 @@ private:
     // Actions for tray icon menu
     QAction *enable_auto_sync_action_;
     QAction *disable_auto_sync_action_;
+    QMenu *pause_menu_;
+    QAction *review_burst_action_;
     QAction *quit_action_;
     QAction *show_main_window_action_;
     QAction *settings_action_;
@@ -127,6 +136,10 @@ private:
     int nth_trayicon_;
     int rotate_counter_;
     bool auto_sync_;
+    // Invalid when not paused or paused until manual resume.
+    QDateTime resume_at_;
+    QString burst_repo_id_;
+    QString burst_folder_;
 
     TrayState state_;
 

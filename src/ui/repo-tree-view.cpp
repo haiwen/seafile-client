@@ -408,7 +408,7 @@ void RepoTreeView::createActions()
     connect(open_local_folder_toolbar_action_, SIGNAL(triggered()), this, SLOT(openLocalFolder()));
 
     ignore_folder_action_ = new QAction(tr("Ignore a folder\xe2\x80\xa6"), this);
-    ignore_folder_action_->setStatusTip(tr("Stop syncing a folder of this library"));
+    ignore_folder_action_->setStatusTip(tr("Add a folder to seafile-ignore.txt"));
     ignore_folder_action_->setEnabled(false);
     connect(ignore_folder_action_, SIGNAL(triggered()), this, SLOT(ignoreLocalFolder()));
 
@@ -540,6 +540,7 @@ void RepoTreeView::ignoreLocalFolder()
                     tr("Add \xe2\x80\x9c%1\xe2\x80\x9d to seafile-ignore.txt? Previously synced files will stay on the server. "
                        "The ignore file may sync to other devices.").arg(rule),
                     QMessageBox::NoButton, this);
+    box.setTextFormat(Qt::PlainText);
     QPushButton *ignore_button = box.addButton(tr("Ignore folder"), QMessageBox::AcceptRole);
     QPushButton *cancel_button = box.addButton(tr("Cancel"), QMessageBox::RejectRole);
     box.setDefaultButton(cancel_button);
@@ -549,6 +550,11 @@ void RepoTreeView::ignoreLocalFolder()
         return;
     }
 
+    if (ignore_folder::canonicalRoot(repo.worktree) != root ||
+        ignore_folder::ruleForFolder(root, folder) != rule) {
+        seafApplet->warningBox(tr("Could not add this folder to seafile-ignore.txt."), this);
+        return;
+    }
     switch (ignore_folder::appendRule(root, rule, before)) {
     case ignore_folder::Appended:
         break;

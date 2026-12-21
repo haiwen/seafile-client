@@ -130,7 +130,11 @@ inline FileState readIgnoreFile(const QString& worktree)
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly))
         return state;
-    state.bytes = f.readAll();
+    // Bound memory on the UI thread even for a malformed or growing file.
+    constexpr qint64 maxBytes = 4 * 1024 * 1024;
+    state.bytes = f.read(maxBytes + 1);
+    if (state.bytes.size() > maxBytes || !f.atEnd())
+        return state;
     if (f.error() != QFileDevice::NoError)
         return state;
     state.ok = true;
@@ -175,7 +179,7 @@ inline AppendResult appendRule(const QString& worktree, const QString& rule,
         f.cancelWriting();
         return Failed;
     }
-    // shortcut: re-check narrows but cannot close the race with another writer before rename.
+    // An external editor can still race the final atomic rename.
     if (!(readIgnoreFile(worktree) == expected)) {
         f.cancelWriting();
         return Failed;

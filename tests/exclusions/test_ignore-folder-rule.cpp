@@ -162,6 +162,15 @@ private slots:
         QVERIFY(!readIgnoreFile(root_).ok);
     }
 
+    void oversizedIgnoreFileIsPreserved() {
+        const QByteArray bytes(4 * 1024 * 1024 + 1, 'x');
+        writeIgnore(bytes);
+        mk("build");
+        QVERIFY(!readIgnoreFile(root_).ok);
+        QCOMPARE(add("build"), Failed);
+        QCOMPARE(readIgnore(), bytes);
+    }
+
     void badRuleIsRefused() {
         QCOMPARE(appendRule(root_, "", readIgnoreFile(root_)), Failed);
         QCOMPARE(appendRule(root_, "a", readIgnoreFile(root_)), Failed);

@@ -1,6 +1,7 @@
 #include <QTimer>
 #include <QDateTime>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QJsonValue>
 #include <QRegularExpression>
 
@@ -130,6 +131,23 @@ void MessagePoller::processNotification(const SyncNotification& notification)
 
         seafApplet->trayIcon()->showMessage(title, translateCommitDesc(desc), repo_id, commit_id, previous_commit_id);
 
+    } else if (type == "sync.change_burst") {
+        const auto data = QJsonDocument::fromJson(content.toUtf8()).object();
+        const QString name = data.value("repo_name").toString();
+        const QString id = data.value("repo_id").toString();
+        const QString folder = data.value("folder").toString();
+        const int changes = data.value("changes").toInt();
+        const int seconds = data.value("seconds").toInt();
+        if (name.isEmpty() || id.isEmpty() || changes <= 0 || seconds <= 0)
+            return;
+
+        const QString title = tr("Unusual activity in %1").arg(name);
+        QString message = tr("%L1 file changes indexed in %2 seconds. Sync is still running.")
+                              .arg(changes).arg(seconds);
+        if (!folder.isEmpty() && folder != ".")
+            message += tr("\nLatest change in %1").arg(folder);
+        seafApplet->trayIcon()->showMessage(title, message, id, QString(),
+                                             QString(), QSystemTrayIcon::Warning);
     } else if (type == "sync.error") {
         json_error_t error;
         json_t *object = json_loads(toCStr(content), 0, &error);

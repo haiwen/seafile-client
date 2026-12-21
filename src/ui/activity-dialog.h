@@ -10,7 +10,7 @@
 #include <QtWidgets>
 
 #include "activity-diagnostics.h"
-#include "repo-service.h"
+#include "message-poller.h"
 #include "rpc/local-repo.h"
 #include "rpc/rpc-client.h"
 #include "rpc/sync-error.h"
@@ -67,6 +67,11 @@ public:
         QHBoxLayout *buttons = new QHBoxLayout;
         buttons->addWidget(show_btn_);
         buttons->addWidget(copy_btn);
+        auto *review = new QPushButton(tr("Review held uploads"));
+        buttons->addWidget(review);
+        connect(review, &QPushButton::clicked, this, [] {
+            seafApplet->messagePoller()->reviewHeldUploads();
+        });
         buttons->addStretch();
         buttons->addWidget(close_btn);
 
@@ -131,15 +136,18 @@ private:
     void refresh()
     {
         SeafileRpcClient *rpc = seafApplet->rpcClient();
-        if (!rpc || !rpc->isConnected()) {
+        std::vector<LocalRepo> libraries;
+        if (!rpc || !rpc->isConnected() || rpc->listLocalRepos(&libraries) < 0) {
+            rows_.clear();
+            populate();
+            errors_->clear();
+            recent_errors_ = up_rate_ = down_rate_ = 0;
             rates_->setText(tr("Not connected to the sync daemon"));
             return;
         }
 
-        // Reuse RepoService's local repo cache; sync status is per-repo RPC as elsewhere.
-        RepoService::instance()->refreshLocalRepoList();
         QVector<activity::LibraryRow> rows;
-        for (LocalRepo repo : RepoService::instance()->localRepos()) {
+        for (LocalRepo& repo : libraries) {
             rpc->getSyncStatus(repo);
             activity::LibraryRow row;
             row.id = repo.id;
@@ -152,6 +160,7 @@ private:
                     ? repo.sync_error_str : repo.sync_state_str;
             rows.append(row);
         }
+        const QString selected = selectedId();
         rows_ = rows;
 
         int up = 0, down = 0;
@@ -172,12 +181,12 @@ private:
             errors_->setText(tr("Recent sync errors:") + "<br>" + lines.join("<br>") + "<br>" + link);
         }
 
-        populate();
+        populate(selected);
     }
 
-    void populate()
+    void populate(const QString& selected = QString())
     {
-        const QString selected = selectedId();
+        table_->clearSelection();
         table_->setRowCount(rows_.size());
         for (int i = 0; i < rows_.size(); ++i) {
             const activity::LibraryRow& r = rows_[i];

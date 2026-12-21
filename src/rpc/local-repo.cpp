@@ -55,7 +55,11 @@ LocalRepo LocalRepo::fromGObject(GObject *obj)
 }
 
 void LocalRepo::setSyncState(const QString &state, const int error) {
-    if (state == "synchronized") {
+    if (state == "upload held") {
+        sync_state_str = QObject::tr("upload held for review");
+        sync_state = SYNC_STATE_WAITING;
+        has_data_transfer = false;
+    } else if (state == "synchronized") {
         sync_state_str = QObject::tr("synchronized");
         sync_state = SYNC_STATE_DONE;
 

@@ -27,6 +27,7 @@
 #include "api/commit-details.h"
 #include "sync-errors-dialog.h"
 #include "activity-dialog.h"
+#include "message-poller.h"
 #include "account-mgr.h"
 #include "filebrowser/progress-dialog.h"
 
@@ -172,7 +173,11 @@ void SeafileTrayIcon::createActions()
     settings_action_ = new QAction(tr("Settings"), this);
     connect(settings_action_, SIGNAL(triggered()), this, SLOT(showSettingsWindow()));
 
-    activity_action_ = new QAction(tr("Activity and diagnostics..."), this);
+    review_uploads_action_ = new QAction(tr("Review held uploads"), this);
+    connect(review_uploads_action_, &QAction::triggered, this, [] {
+        seafApplet->messagePoller()->reviewHeldUploads();
+    });
+    activity_action_ = new QAction(tr("Activity and diagnostics…"), this);
     connect(activity_action_, SIGNAL(triggered()), this, SLOT(showActivityDialog()));
 
     open_seafile_folder_action_ = new QAction(tr("Open %1 &folder").arg(getBrand()), this);
@@ -215,6 +220,7 @@ void SeafileTrayIcon::createContextMenu()
     context_menu_->addAction(open_seafile_folder_action_);
     context_menu_->addAction(settings_action_);
     context_menu_->addAction(activity_action_);
+    context_menu_->addAction(review_uploads_action_);
     context_menu_->addSeparator();
     context_menu_->addAction(open_log_directory_action_);
  #if defined(Q_OS_WIN32)
@@ -272,6 +278,7 @@ void SeafileTrayIcon::createGlobalMenuBar()
     global_menu_->addAction(open_seafile_folder_action_);
     global_menu_->addAction(settings_action_);
     global_menu_->addAction(activity_action_);
+    global_menu_->addAction(review_uploads_action_);
     global_menu_->addAction(open_log_directory_action_);
     //global_menu_->addAction(upload_log_directory_action_);
     global_menu_->addAction(show_sync_errors_action_);

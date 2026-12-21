@@ -108,6 +108,7 @@ private:
     QAction *show_main_window_action_;
     QAction *settings_action_;
     QAction *activity_action_;
+    QAction *review_uploads_action_;
     QAction *open_seafile_folder_action_;
     QAction *open_log_directory_action_;
     QAction *shellext_fix_action_;

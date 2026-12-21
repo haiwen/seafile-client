@@ -76,7 +76,7 @@ public:
 
         auto *test_label = new QLabel(tr("Test a path"), this);
         path_edit_ = new QLineEdit(this);
-        path_edit_->setPlaceholderText(tr("e.g. web/node_modules/react/index.js"));
+        path_edit_->setPlaceholderText(tr("Library rules only. End folder paths with a slash."));
         test_label->setBuddy(path_edit_);
         result_label_ = new QLabel(this);
         result_label_->setAccessibleName(tr("Test result"));

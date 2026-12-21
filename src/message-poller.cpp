@@ -1,4 +1,9 @@
 #include <QTimer>
+#include <QPushButton>
+#include <QScopedValueRollback>
+#include <QDesktopServices>
+#include <QUrl>
+#include "rpc/local-repo.h"
 #include <QDateTime>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -131,6 +136,11 @@ void MessagePoller::processNotification(const SyncNotification& notification)
 
         seafApplet->trayIcon()->showMessage(title, translateCommitDesc(desc), repo_id, commit_id, previous_commit_id);
 
+    } else if (type == "sync.upload_held") {
+        seafApplet->trayIcon()->showMessage(
+            tr("Upload held for review"),
+            tr("At least 10,000 changes were indexed in a minute. Choose Review held uploads from the tray menu."),
+            content, QString(), QString(), QSystemTrayIcon::Warning);
     } else if (type == "sync.change_burst") {
         const auto data = QJsonDocument::fromJson(content.toUtf8()).object();
         const QString name = data.value("repo_name").toString();
@@ -142,7 +152,7 @@ void MessagePoller::processNotification(const SyncNotification& notification)
             return;
 
         const QString title = tr("Unusual activity in %1").arg(name);
-        QString message = tr("%L1 file changes indexed in %2 seconds. Sync is still running.")
+        QString message = tr("%L1 file changes indexed in %2 seconds.")
                               .arg(changes).arg(seconds);
         if (!folder.isEmpty() && folder != ".")
             message += tr("\nLatest change in %1").arg(folder);
@@ -281,4 +291,60 @@ void MessagePoller::processNotification(const SyncNotification& notification)
             rpc_client_->addDelConfirmation(doc["confirmation_id"].toString(), true);
         }
     }
+}
+
+void MessagePoller::reviewHeldUploads()
+{
+    if (reviewing_)
+        return;
+    QScopedValueRollback<bool> guard(reviewing_, true);
+    std::vector<LocalRepo> repos;
+    if (rpc_client_->listLocalRepos(&repos) < 0) {
+        seafApplet->warningBox(tr("Could not check for held uploads."));
+        return;
+    }
+
+    bool found = false;
+    bool failed = false;
+    for (const auto& repo : repos) {
+        QString snapshot;
+        if (rpc_client_->getRepoProperty(repo.id, "upload-hold", &snapshot) < 0) {
+            failed = true;
+            continue;
+        }
+        if (snapshot.isEmpty())
+            continue;
+        found = true;
+        QMessageBox box(QMessageBox::Warning, tr("Review held uploads"),
+                        tr("Upload the held changes in “%1”?").arg(repo.name),
+                        QMessageBox::NoButton);
+        box.setTextFormat(Qt::PlainText);
+        box.setInformativeText(
+            tr("At least 10,000 changes were indexed in one minute. "
+               "Only the current snapshot is held. Earlier batches may already have uploaded. "
+               "Editing exclusions now will not change this snapshot."));
+        box.setDetailedText(tr("Local folder: %1\nSnapshot: %2").arg(repo.worktree, snapshot));
+        auto *keep = box.addButton(tr("Keep paused"), QMessageBox::RejectRole);
+        auto *open = box.addButton(tr("Open folder"), QMessageBox::ActionRole);
+        auto *approve = box.addButton(tr("Approve upload"), QMessageBox::AcceptRole);
+        box.setDefaultButton(keep);
+        box.setEscapeButton(keep);
+        do {
+            box.exec();
+            if (box.clickedButton() == open)
+                QDesktopServices::openUrl(QUrl::fromLocalFile(repo.worktree));
+        } while (box.clickedButton() == open);
+        if (box.clickedButton() != approve)
+            continue;
+        if (rpc_client_->setRepoProperty(repo.id, "release-upload-hold", snapshot) < 0) {
+            seafApplet->warningBox(tr("Could not approve this snapshot. Review held uploads again."));
+            continue;
+        }
+        if (repo.auto_sync && seafApplet->settingsManager()->autoSync())
+            rpc_client_->syncRepoImmediately(repo.id);
+    }
+    if (failed)
+        seafApplet->warningBox(tr("Some libraries could not be checked."));
+    else if (!found)
+        seafApplet->messageBox(tr("No uploads are held for review."));
 }

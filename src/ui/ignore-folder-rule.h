@@ -157,7 +157,7 @@ inline bool hasRule(const QByteArray& bytes, const QString& rule)
 inline bool writeIgnoreFile(const QString& worktree, const QByteArray& out,
                             const FileState& expected)
 {
-    if (!expected.ok || !(readIgnoreFile(worktree) == expected))
+    if (out.size() > kMaxFileBytes || !expected.ok || !(readIgnoreFile(worktree) == expected))
         return false;
     QSaveFile f(ignoreFilePath(worktree));
     if (!f.open(QIODevice::WriteOnly))

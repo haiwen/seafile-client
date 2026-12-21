@@ -15,6 +15,7 @@ public:
     ~MessagePoller();
 
     void start();
+    void reviewHeldUploads();
 
 private slots:
     void onDaemonDead();
@@ -28,6 +29,7 @@ private:
 
     SeafileRpcClient *rpc_client_;
 
+    bool reviewing_ = false;
     QTimer *check_notification_timer_;
 };
 

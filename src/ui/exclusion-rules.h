@@ -112,8 +112,6 @@ inline QStringList daemonPatterns(const QString& worktree, const QString& text)
 
 // rel is relative to the library; a trailing '/' marks a folder. Like the
 // daemon's walk, a path is ignored when it or any parent folder matches.
-// shortcut: built-in patterns (*~, .DS_Store, office temp files) are not
-// previewed, add them here if users ask why such files never sync.
 inline bool isPathIgnored(const QString& worktree, const QString& text, const QString& rel)
 {
     const QString path = QDir::fromNativeSeparators(rel.trimmed());

@@ -16,7 +16,6 @@
 #include "utils/file-utils.h"
 #include "seafile-applet.h"
 #include "daemon-mgr.h"
-#include "settings-mgr.h"
 #include "rpc/rpc-client.h"
 #include "rpc/sync-error.h"
 #include "ui/tray-icon.h"
@@ -341,8 +340,7 @@ void MessagePoller::reviewHeldUploads()
             seafApplet->warningBox(tr("Could not approve this snapshot. Review held uploads again."));
             continue;
         }
-        if (repo.auto_sync && seafApplet->settingsManager()->autoSync())
-            rpc_client_->syncRepoImmediately(repo.id);
+        // The daemon's scheduler uploads the released snapshot. A manual sync would rescan instead.
     }
     if (failed)
         seafApplet->warningBox(tr("Some libraries could not be checked."));

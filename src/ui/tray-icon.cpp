@@ -82,6 +82,16 @@ QString folderToShow(const CommitDetails& details, const QString& worktree)
     return path;
 }
 
+// Empty unless syncing is paused with a deadline.
+QString pauseDeadlineText()
+{
+    const qint64 until = seafApplet->settingsManager()->syncPauseUntil();
+    if (until <= 0)
+        return QString();
+    return pause_schedule::deadlineText(QDateTime::fromSecsSinceEpoch(until),
+                                        QDateTime::currentDateTime());
+}
+
 // Read the commit diff from daemon rpc. We need to run it in a separate thread
 // since this may block for a while.
 class DiffReader : public QRunnable
@@ -156,16 +166,6 @@ void SeafileTrayIcon::start()
     refresh_timer_->start(kRefreshInterval);
     sync_errors_dialog_ = new SyncErrorsDialog;
     sync_errors_dialog_->updateErrors();
-
-    // The daemon starts with auto sync on, so only a still-pending timed pause is re-applied.
-    const qint64 secs = QSettings().value(pause_schedule::kResumeAtKey).toLongLong();
-    const QDateTime resume_at = QDateTime::fromSecsSinceEpoch(secs);
-    if (secs > 0 && resume_at > QDateTime::currentDateTime()) {
-        qDebug("restoring sync pause until %s", qUtf8Printable(resume_at.toString(Qt::ISODate)));
-        pauseSyncing(resume_at);
-    } else {
-        setResumeAt(QDateTime());
-    }
 }
 
 void SeafileTrayIcon::createActions()
@@ -175,13 +175,14 @@ void SeafileTrayIcon::createActions()
 
     pause_menu_ = new QMenu(tr("Pause syncing"));
     pause_menu_->addAction(tr("For 15 minutes"), this, [this] {
-        pauseSyncing(QDateTime::currentDateTime().addSecs(15 * 60));
+        changeSyncPause(QDateTime::currentSecsSinceEpoch() + 15 * 60);
     });
     pause_menu_->addAction(tr("For 1 hour"), this, [this] {
-        pauseSyncing(QDateTime::currentDateTime().addSecs(60 * 60));
+        changeSyncPause(QDateTime::currentSecsSinceEpoch() + 60 * 60);
     });
     pause_menu_->addAction(tr("Until tomorrow"), this, [this] {
-        pauseSyncing(pause_schedule::untilTomorrow(QDateTime::currentDateTime()));
+        changeSyncPause(
+            pause_schedule::untilTomorrow(QDateTime::currentDateTime()).toSecsSinceEpoch());
     });
     pause_menu_->addAction(disable_auto_sync_action_);
 
@@ -272,16 +273,20 @@ void SeafileTrayIcon::createContextMenu()
     connect(context_menu_, SIGNAL(aboutToShow()), this, SLOT(prepareContextMenu()));
 }
 
-void SeafileTrayIcon::prepareContextMenu()
+void SeafileTrayIcon::updatePauseActions()
 {
     const bool auto_sync = seafApplet->settingsManager()->autoSync();
+    const QString deadline = pauseDeadlineText();
     enable_auto_sync_action_->setVisible(!auto_sync);
     pause_menu_->menuAction()->setVisible(auto_sync);
     enable_auto_sync_action_->setText(
-        resume_at_.isValid()
-            ? tr("Resume syncing (paused until %1)")
-                  .arg(pause_schedule::deadlineText(resume_at_, QDateTime::currentDateTime()))
-            : tr("Enable auto sync"));
+        deadline.isEmpty() ? tr("Enable auto sync")
+                           : tr("Resume syncing (paused until %1)").arg(deadline));
+}
+
+void SeafileTrayIcon::prepareContextMenu()
+{
+    updatePauseActions();
 
     std::vector<SyncError> errors;
     bool success = seafApplet->rpcClient()->getSyncErrors(&errors, 0, 1);
@@ -316,6 +321,7 @@ void SeafileTrayIcon::createGlobalMenuBar()
     global_menu_->addSeparator();
     global_menu_->addAction(enable_auto_sync_action_);
     global_menu_->addMenu(pause_menu_);
+    connect(global_menu_, SIGNAL(aboutToShow()), this, SLOT(updatePauseActions()));
 
     global_menubar_ = new QMenuBar(0);
     global_menubar_->addMenu(global_menu_);
@@ -664,32 +670,20 @@ void SeafileTrayIcon::onActivated(QSystemTrayIcon::ActivationReason reason)
 
 void SeafileTrayIcon::disableAutoSync()
 {
-    pauseSyncing(QDateTime());
+    changeSyncPause(-1);
 }
 
 void SeafileTrayIcon::enableAutoSync()
 {
-    seafApplet->settingsManager()->setAutoSync(true);
-    if (seafApplet->settingsManager()->autoSync())
-        setResumeAt(QDateTime());
+    changeSyncPause(0);
 }
 
-// An invalid resume_at pauses until the user resumes.
-void SeafileTrayIcon::pauseSyncing(const QDateTime& resume_at)
+void SeafileTrayIcon::changeSyncPause(qint64 until)
 {
-    seafApplet->settingsManager()->setAutoSync(false);
-    if (!seafApplet->settingsManager()->autoSync())
-        setResumeAt(resume_at);
-}
-
-void SeafileTrayIcon::setResumeAt(const QDateTime& resume_at)
-{
-    resume_at_ = resume_at;
-    QSettings settings;
-    if (resume_at.isValid())
-        settings.setValue(pause_schedule::kResumeAtKey, resume_at.toSecsSinceEpoch());
-    else
-        settings.remove(pause_schedule::kResumeAtKey);
+    const bool changed = seafApplet->settingsManager()->setSyncPause(until);
+    refreshTrayIcon();
+    if (!changed)
+        seafApplet->warningBox(tr("Could not change the sync pause."));
 }
 
 void SeafileTrayIcon::setLastBurst(const QString& repo_id, const QString& folder)
@@ -727,22 +721,21 @@ void SeafileTrayIcon::quitSeafile()
 
 void SeafileTrayIcon::refreshTrayIcon()
 {
-    // Checked on this 1s wall-clock tick rather than a long QTimer, which stalls while the Mac sleeps.
-    if (resume_at_.isValid() && QDateTime::currentDateTime() >= resume_at_) {
-        qDebug("timed sync pause is over, resuming");
-        enableAutoSync();
-    }
+    // The daemon ends timed pauses itself, and seaf-cli may have changed the pause.
+    seafApplet->settingsManager()->refreshSyncPause();
 
     if (rotate_timer_->isActive()) {
         return;
     }
 
     if (!seafApplet->settingsManager()->autoSync()) {
-        setState(STATE_DAEMON_AUTOSYNC_DISABLED,
-                 resume_at_.isValid()
-                     ? tr("Paused until %1")
-                           .arg(pause_schedule::deadlineText(resume_at_, QDateTime::currentDateTime()))
-                     : tr("auto sync is disabled"));
+        const QString deadline = pauseDeadlineText();
+        const QString tip = deadline.isEmpty() ? tr("auto sync is disabled")
+                                               : tr("Paused until %1").arg(deadline);
+        setState(STATE_DAEMON_AUTOSYNC_DISABLED, tip);
+        // setState ignores the tip when already paused, but the deadline may have changed.
+        if (toolTip() != tip)
+            setToolTip(tip);
         return;
     }
 

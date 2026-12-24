@@ -851,4 +851,5 @@ void SeafileApplet::onDaemonRestarted()
 
     rpc_client_ = new SeafileRpcClient();
     rpc_client_->tryConnectDaemon();
+    settings_mgr_->refreshSyncPause();
 }

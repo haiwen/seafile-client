@@ -4,7 +4,6 @@
 #include <QSystemTrayIcon>
 #include <QHash>
 #include <QQueue>
-#include <QDateTime>
 
 #include "account.h"
 #include "log-uploader.h"
@@ -71,6 +70,7 @@ private slots:
     void quitSeafile();
     void onActivated(QSystemTrayIcon::ActivationReason);
     void prepareContextMenu();
+    void updatePauseActions();
     void showMainWindow();
     void rotateTrayIcon();
     void refreshTrayIcon();
@@ -96,8 +96,7 @@ private:
     void createActions();
     void createContextMenu();
     void createGlobalMenuBar();
-    void pauseSyncing(const QDateTime& resume_at);
-    void setResumeAt(const QDateTime& resume_at);
+    void changeSyncPause(qint64 until);
 
     QIcon stateToIcon(TrayState state);
     QIcon getIcon(const QString& name);
@@ -136,8 +135,6 @@ private:
     int nth_trayicon_;
     int rotate_counter_;
     bool auto_sync_;
-    // Invalid when not paused or paused until manual resume.
-    QDateTime resume_at_;
     QString burst_repo_id_;
     QString burst_folder_;
 

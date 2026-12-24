@@ -9,7 +9,7 @@
 #include "ui/repo-tree-model.h"
 #include "utils/utils-mac.h"
 #include "seafile-applet.h"
-#include "ui/tray-icon.h"
+#include "ui/pause-schedule.h"
 #include "rpc/rpc-client.h"
 #include "utils/utils.h"
 #include "network-mgr.h"
@@ -108,7 +108,7 @@ bool getSystemProxyForUrl(const QUrl &url, QNetworkProxy *proxy)
 
 
 SettingsManager::SettingsManager()
-    : auto_sync_(true),
+    : sync_pause_until_(0),
       bubbleNotifycation_(true),
       autoStart_(false),
       allow_invalid_worktree_(false),
@@ -167,6 +167,10 @@ void SettingsManager::loadSettings()
 
     QSettings settings;
     repo_sort_orders_ = settings.value(kRepoSortOrdersGroup).toInt();
+
+    pause_schedule::migrateLegacyPause(seafApplet->rpcClient(), &settings,
+                                       QDateTime::currentSecsSinceEpoch());
+    refreshSyncPause();
 
 #ifdef HAVE_FINDER_SYNC_SUPPORT
     // try to do a reinstall, or we may use findersync somewhere else
@@ -264,17 +268,27 @@ void SettingsManager::loadProxySettings()
 }
 
 
-void SettingsManager::setAutoSync(bool auto_sync)
+void SettingsManager::refreshSyncPause()
 {
-    if (seafApplet->rpcClient()->setAutoSync(auto_sync) < 0) {
-        // Error
+    const bool was_auto_sync = autoSync();
+    bool daemon_has_deadline;
+    // Keeps the last known state while the daemon is unreachable.
+    if (!pause_schedule::readPause(seafApplet->rpcClient(), &sync_pause_until_,
+                                   &daemon_has_deadline))
         return;
+    if (autoSync() != was_auto_sync)
+        emit autoSyncChanged(autoSync());
+}
+
+bool SettingsManager::setSyncPause(qint64 until)
+{
+    const bool changed = pause_schedule::writePause(seafApplet->rpcClient(), until);
+    if (changed) {
+        // An explicit choice supersedes a pause still waiting for migration.
+        QSettings().remove(pause_schedule::kLegacyResumeAtKey);
     }
-    auto_sync_ = auto_sync;
-    seafApplet->trayIcon()->setState(
-        auto_sync ? SeafileTrayIcon::STATE_DAEMON_UP
-                  : SeafileTrayIcon::STATE_DAEMON_AUTOSYNC_DISABLED);
-    emit autoSyncChanged(auto_sync);
+    refreshSyncPause();
+    return changed;
 }
 
 void SettingsManager::setNotify(bool notify)

@@ -36,6 +36,8 @@
 #include "ui/private-share-dialog.h"
 #include "ui/check-repo-root-perm-dialog.h"
 
+#include "ignore-folder-rule.h"
+#include "manage-exclusions-dialog.h"
 #include "repo-tree-view.h"
 
 namespace {
@@ -170,6 +172,8 @@ QMenu* RepoTreeView::prepareContextMenu(const RepoItem *item)
     QMenu *menu = new QMenu(this);
     if (item->localRepo().isValid()) {
         menu->addAction(open_local_folder_action_);
+        menu->addAction(ignore_folder_action_);
+        menu->addAction(manage_exclusions_action_);
     }
 
     if (item->repoDownloadable()) {
@@ -237,6 +241,8 @@ void RepoTreeView::updateRepoActions()
         sync_now_action_->setEnabled(false);
         open_local_folder_action_->setEnabled(false);
         open_local_folder_toolbar_action_->setEnabled(false);
+        ignore_folder_action_->setEnabled(false);
+        manage_exclusions_action_->setEnabled(false);
         unsync_action_->setEnabled(false);
         resync_action_->setEnabled(false);
         set_sync_interval_action_->setEnabled(false);
@@ -265,6 +271,12 @@ void RepoTreeView::updateRepoActions()
         open_local_folder_action_->setEnabled(true);
         open_local_folder_toolbar_action_->setData(QVariant::fromValue(local_repo));
         open_local_folder_toolbar_action_->setEnabled(true);
+
+        ignore_folder_action_->setData(QVariant::fromValue(local_repo));
+        ignore_folder_action_->setEnabled(
+            !ignore_folder::canonicalRoot(local_repo.worktree).isEmpty());
+        manage_exclusions_action_->setData(QVariant::fromValue(local_repo));
+        manage_exclusions_action_->setEnabled(ignore_folder_action_->isEnabled());
 
         unsync_action_->setData(QVariant::fromValue(local_repo));
         unsync_action_->setEnabled(true);
@@ -317,6 +329,8 @@ void RepoTreeView::updateRepoActions()
 
         open_local_folder_action_->setEnabled(false);
         open_local_folder_toolbar_action_->setEnabled(false);
+        ignore_folder_action_->setEnabled(false);
+        manage_exclusions_action_->setEnabled(false);
         unsync_action_->setEnabled(false);
         resync_action_->setEnabled(false);
         set_sync_interval_action_->setEnabled(false);
@@ -398,6 +412,16 @@ void RepoTreeView::createActions()
     open_local_folder_toolbar_action_->setStatusTip(tr("open local folder"));
     open_local_folder_toolbar_action_->setIconVisibleInMenu(true);
     connect(open_local_folder_toolbar_action_, SIGNAL(triggered()), this, SLOT(openLocalFolder()));
+
+    ignore_folder_action_ = new QAction(tr("Ignore a folder\xe2\x80\xa6"), this);
+    ignore_folder_action_->setStatusTip(tr("Add a folder to seafile-ignore.txt"));
+    ignore_folder_action_->setEnabled(false);
+    connect(ignore_folder_action_, SIGNAL(triggered()), this, SLOT(ignoreLocalFolder()));
+
+    manage_exclusions_action_ = new QAction(tr("Manage exclusions\xe2\x80\xa6"), this);
+    manage_exclusions_action_->setStatusTip(tr("Edit this library's seafile-ignore.txt"));
+    manage_exclusions_action_->setEnabled(false);
+    connect(manage_exclusions_action_, SIGNAL(triggered()), this, SLOT(manageExclusions()));
 
     unsync_action_ = new QAction(tr("&Unsync"), this);
     unsync_action_->setStatusTip(tr("unsync this library"));
@@ -492,6 +516,79 @@ void RepoTreeView::openLocalFolder()
 {
     LocalRepo repo = qvariant_cast<LocalRepo>(open_local_folder_action_->data());
     openUrl(QUrl::fromLocalFile(repo.worktree));
+}
+
+void RepoTreeView::ignoreLocalFolder()
+{
+    LocalRepo repo = qvariant_cast<LocalRepo>(ignore_folder_action_->data());
+    const QString root = ignore_folder::canonicalRoot(repo.worktree);
+    if (root.isEmpty()) {
+        seafApplet->warningBox(tr("Could not add this folder to seafile-ignore.txt."), this);
+        return;
+    }
+
+    const QString folder = QFileDialog::getExistingDirectory(
+        this, tr("Choose a folder to ignore"), root,
+        QFileDialog::ShowDirsOnly | QFileDialog::DontResolveSymlinks);
+    if (folder.isEmpty()) {
+        return;
+    }
+
+    const QString rule = ignore_folder::ruleForFolder(root, folder);
+    const ignore_folder::FileState before = ignore_folder::readIgnoreFile(root);
+    if (rule.isEmpty() || !before.ok) {
+        qWarning("refused to ignore folder %s in library %s",
+                 toCStr(folder), toCStr(repo.id));
+        seafApplet->warningBox(tr("Could not add this folder to seafile-ignore.txt."), this);
+        return;
+    }
+    if (ignore_folder::hasRule(before.bytes, rule)) {
+        seafApplet->messageBox(tr("This folder is already listed."), this);
+        return;
+    }
+
+    QMessageBox box(QMessageBox::Question, tr("Ignore folder?"),
+                    tr("Add \xe2\x80\x9c%1\xe2\x80\x9d to seafile-ignore.txt? Previously synced files will stay on the server. "
+                       "The ignore file may sync to other devices.").arg(rule),
+                    QMessageBox::NoButton, this);
+    box.setTextFormat(Qt::PlainText);
+    QPushButton *ignore_button = box.addButton(tr("Ignore folder"), QMessageBox::AcceptRole);
+    QPushButton *cancel_button = box.addButton(tr("Cancel"), QMessageBox::RejectRole);
+    box.setDefaultButton(cancel_button);
+    box.setEscapeButton(cancel_button);
+    box.exec();
+    if (box.clickedButton() != ignore_button) {
+        return;
+    }
+
+    if (ignore_folder::canonicalRoot(repo.worktree) != root ||
+        ignore_folder::ruleForFolder(root, folder) != rule) {
+        seafApplet->warningBox(tr("Could not add this folder to seafile-ignore.txt."), this);
+        return;
+    }
+    switch (ignore_folder::appendRule(root, rule, before)) {
+    case ignore_folder::Appended:
+        break;
+    case ignore_folder::AlreadyListed:
+        seafApplet->messageBox(tr("This folder is already listed."), this);
+        break;
+    case ignore_folder::Failed:
+        qWarning("failed to append ignore rule to library %s", toCStr(repo.id));
+        seafApplet->warningBox(tr("Could not add this folder to seafile-ignore.txt."), this);
+        break;
+    }
+}
+
+void RepoTreeView::manageExclusions()
+{
+    LocalRepo repo = qvariant_cast<LocalRepo>(manage_exclusions_action_->data());
+    ManageExclusionsDialog dialog(repo.worktree, this);
+    if (!dialog.isLoaded()) {
+        qWarning("could not load exclusions for library %s", toCStr(repo.id));
+        seafApplet->warningBox(ManageExclusionsDialog::errorText(), this);
+        return;
+    }
+    dialog.exec();
 }
 
 void RepoTreeView::toggleRepoAutoSync()
@@ -749,6 +846,8 @@ void RepoTreeView::hideEvent(QHideEvent *event)
     download_toolbar_action_->setEnabled(false);
     open_local_folder_action_->setEnabled(false);
     open_local_folder_toolbar_action_->setEnabled(false);
+    ignore_folder_action_->setEnabled(false);
+    manage_exclusions_action_->setEnabled(false);
     unsync_action_->setEnabled(false);
     resync_action_->setEnabled(false);
     set_sync_interval_action_->setEnabled(false);

@@ -67,6 +67,8 @@ public:
     QString getUniqueClientId();
 
     // accessors
+    MessagePoller *messagePoller() { return message_poller_; }
+
     AccountManager *accountManager() { return account_mgr_; }
 
     SeafileRpcClient *rpcClient() { return rpc_client_; }

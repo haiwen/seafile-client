@@ -54,9 +54,13 @@ public:
     SettingsManager();
 
     void loadSettings();
-    void setAutoSync(bool);
+    // Mirrors the daemon's pause state, which seaf-cli can change too.
+    void refreshSyncPause();
+    // 0 resumes, -1 pauses until resumed, otherwise pauses until that time in epoch seconds.
+    bool setSyncPause(qint64 until);
+    qint64 syncPauseUntil() const { return sync_pause_until_; }
 
-    bool autoSync() { return auto_sync_; }
+    bool autoSync() { return sync_pause_until_ == 0; }
 
     bool notify() { return bubbleNotifycation_; }
     bool autoStart() { return autoStart_; }
@@ -148,7 +152,7 @@ private:
 
     void applyProxySettings();
 
-    bool auto_sync_;
+    qint64 sync_pause_until_;
     bool bubbleNotifycation_;
     bool autoStart_;
     bool allow_invalid_worktree_;

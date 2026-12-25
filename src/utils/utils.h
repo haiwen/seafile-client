@@ -14,8 +14,18 @@ class QSslCertificate;
 
 #define toCStr(_s)   ((_s).isNull() ? NULL : (_s).toUtf8().data())
 
-#if defined(XCODE_APP)
-#define RESOURCE_PATH(_name)  (QDir(QCoreApplication::applicationDirPath()).filePath(QString("../Resources/")+(_name)))
+#if defined(Q_OS_MACOS)
+#include <QCoreApplication>
+#include <QDir>
+// CMake builds can be packaged after compilation, outside the Xcode generator.
+inline QString seafileResourcePath(const QString& name)
+{
+    const QDir bin(QCoreApplication::applicationDirPath());
+    if (bin.absolutePath().endsWith("/Contents/MacOS"))
+        return QDir::cleanPath(bin.filePath("../Resources/" + name));
+    return name;
+}
+#define RESOURCE_PATH(_name) seafileResourcePath(_name)
 #else
 #define RESOURCE_PATH(_name)  (_name)
 #endif

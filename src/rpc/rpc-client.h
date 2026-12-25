@@ -38,6 +38,7 @@ public:
     int listLocalRepos(std::vector<LocalRepo> *repos);
     int getLocalRepo(const QString& repo_id, LocalRepo *repo);
     int setAutoSync(const bool autoSync);
+    int getAutoSync(bool *enabled);
     int downloadRepo(const QString& id,
                      int repo_version, const QString& name,
                      const QString& wt, const QString& token,

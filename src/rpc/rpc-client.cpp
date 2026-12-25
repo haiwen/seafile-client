@@ -162,9 +162,25 @@ int SeafileRpcClient::setAutoSync(bool autoSync)
     if (error) {
         qWarning("failed to set auto_sync: %s\n", error->message);
         g_error_free(error);
+        // searpc returns 0 on transport errors
+        return -1;
     }
 
     return ret;
+}
+
+int SeafileRpcClient::getAutoSync(bool *enabled)
+{
+    GError *error = NULL;
+    int ret = searpc_client_call__int (seafile_rpc_client_,
+                                       "seafile_is_auto_sync_enabled",
+                                       &error, 0);
+    if (error) {
+        g_error_free(error);
+        return -1;
+    }
+    *enabled = ret != 0;
+    return 0;
 }
 
 int SeafileRpcClient::downloadRepo(const QString& id,
@@ -303,13 +319,13 @@ int SeafileRpcClient::seafileSetConfig(const QString &key, const QString &value)
 {
     // printf ("set config: %s = %s\n", toCStr(key), toCStr(value));
     GError *error = NULL;
-    searpc_client_call__int (seafile_rpc_client_,
-                             "seafile_set_config", &error,
-                             2, "string", toCStr(key),
-                             "string", toCStr(value));
-    if (error) {
+    int ret = searpc_client_call__int (seafile_rpc_client_,
+                                       "seafile_set_config", &error,
+                                       2, "string", toCStr(key),
+                                       "string", toCStr(value));
+    if (error || ret < 0) {
         qWarning("Unable to set config value %s", key.toUtf8().data());
-        g_error_free(error);
+        g_clear_error(&error);
         return -1;
     }
     return 0;

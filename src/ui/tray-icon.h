@@ -17,6 +17,7 @@ class TrayNotificationManager;
 #endif
 class AboutDialog;
 class SyncErrorsDialog;
+class ActivityDialog;
 class SeafileTrayIcon : public QSystemTrayIcon {
     Q_OBJECT
 
@@ -55,6 +56,9 @@ public:
 
     bool haveSyncError() const { return have_sync_errors_; }
 
+    // Remembers the latest change burst for "Review last burst" and its notification.
+    void setLastBurst(const QString& repo_id, const QString& folder);
+
 public slots:
     void showSettingsWindow();
     void slotSyncErrorUpdate();
@@ -62,9 +66,11 @@ public slots:
 private slots:
     void disableAutoSync();
     void enableAutoSync();
+    void reviewLastBurst();
     void quitSeafile();
     void onActivated(QSystemTrayIcon::ActivationReason);
     void prepareContextMenu();
+    void updatePauseActions();
     void showMainWindow();
     void rotateTrayIcon();
     void refreshTrayIcon();
@@ -82,6 +88,7 @@ private slots:
     void onMessageClicked();
 
     void showSyncErrorsDialog();
+    void showActivityDialog();
 
 private:
     Q_DISABLE_COPY(SeafileTrayIcon)
@@ -89,6 +96,7 @@ private:
     void createActions();
     void createContextMenu();
     void createGlobalMenuBar();
+    void changeSyncPause(qint64 until);
 
     QIcon stateToIcon(TrayState state);
     QIcon getIcon(const QString& name);
@@ -102,9 +110,13 @@ private:
     // Actions for tray icon menu
     QAction *enable_auto_sync_action_;
     QAction *disable_auto_sync_action_;
+    QMenu *pause_menu_;
+    QAction *review_burst_action_;
     QAction *quit_action_;
     QAction *show_main_window_action_;
     QAction *settings_action_;
+    QAction *activity_action_;
+    QAction *review_uploads_action_;
     QAction *open_seafile_folder_action_;
     QAction *open_log_directory_action_;
     QAction *shellext_fix_action_;
@@ -123,6 +135,8 @@ private:
     int nth_trayicon_;
     int rotate_counter_;
     bool auto_sync_;
+    QString burst_repo_id_;
+    QString burst_folder_;
 
     TrayState state_;
 
@@ -149,6 +163,7 @@ private:
 
     SyncErrorsDialog *sync_errors_dialog_;
     AboutDialog *about_dialog_;
+    ActivityDialog *activity_dialog_ = nullptr;
     LogDirUploader *log_dir_uploader_;
     bool have_sync_errors_  = false;
 };

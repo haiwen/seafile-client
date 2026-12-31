@@ -11,7 +11,7 @@
 #include "account.h"
 #include "file-browser-requests.h"
 
-class QTemporaryFile;
+class QSaveFile;
 class QFile;
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -377,6 +377,9 @@ public:
     GetFileTask(const QUrl& url, const QString& local_path);
     ~GetFileTask();
 
+public slots:
+    void cancel() override;
+
 protected:
     void prepare();
     void sendRequest();
@@ -386,7 +389,11 @@ private slots:
     void httpReadyRead();
 
 private:
-    QTemporaryFile *tmp_file_;
+    void finish(bool success);
+    void failFileOperation(const QString& message, const QString& details);
+
+    QSaveFile *save_file_;
+    bool finished_;
 };
 
 class PostFilesTask : public FileServerTask {

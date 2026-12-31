@@ -695,13 +695,7 @@ void FileBrowserDialog::onDirentSaveAs(const QList<const SeafDirent*>& dirents)
         if (local_path.isEmpty())
             return;
         download_dir = QFileInfo(local_path).dir();
-        if (QFileInfo(local_path).exists()) {
-          // it is asked by the QFileDialog::getSaveFileName if overwrite the file
-          if (!QFile::remove(local_path)) {
-              seafApplet->warningBox(tr("Unable to remove file \"%1\""), this);
-              return;
-          }
-        }
+        // The save dialog confirms overwriting; keep the old file until commit.
         FileDownloadTask *task = data_mgr_->createSaveAsTask(repo_.id, ::pathJoin(current_path_, dirent.name), local_path);
         connect(task, SIGNAL(finished(bool)), this, SLOT(onDownloadFinished(bool)));
         return;
@@ -719,10 +713,6 @@ void FileBrowserDialog::onDirentSaveAs(const QList<const SeafDirent*>& dirents)
         QString local_path = ::pathJoin(local_dir, dirent->name);
         if  (QFileInfo(local_path).exists()) {
               if (!seafApplet->yesOrNoBox(tr("Do you want to overwrite the existing file \"%1\"?").arg(dirent->name))) {
-                  return;
-              }
-              if (!QFile::remove(local_path)) {
-                  seafApplet->warningBox(tr("Unable to remove file \"%1\""), this);
                   return;
               }
         }

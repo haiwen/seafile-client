@@ -6,7 +6,7 @@
 #include <QHttpPart>
 #include <QFile>
 #include <QFileInfo>
-#include <QTemporaryFile>
+#include <QSaveFile>
 #include <QSslError>
 #include <QSslConfiguration>
 #include <QSslCertificate>
@@ -20,14 +20,11 @@
 #include "seafile-applet.h"
 #include "certs-mgr.h"
 #include "api/api-error.h"
-#include "configurator.h"
 #include "network-mgr.h"
 #include "reliable-upload.h"
 #include "tasks.h"
 
 namespace {
-
-const char *kFileDownloadTmpDirName = "fcachetmp";
 
 const int kMaxRedirects = 3;
 const int kFileServerTaskMaxRetry = 3;
@@ -616,39 +613,51 @@ bool FileServerTask::handleHttpRedirect()
 
 GetFileTask::GetFileTask(const QUrl& url, const QString& local_path)
     : FileServerTask(url, local_path),
-      tmp_file_(NULL)
+      save_file_(nullptr),
+      finished_(false)
 {
 }
 
 GetFileTask::~GetFileTask()
 {
-    if (tmp_file_) {
-        tmp_file_->remove();
-        delete tmp_file_;
-    }
+    delete save_file_;
 }
 
 void GetFileTask::prepare()
 {
-    QString download_tmp_dir = ::pathJoin(
-        seafApplet->configurator()->seafileDir(), kFileDownloadTmpDirName);
-    if (!::createDirIfNotExists(download_tmp_dir)) {
-        setError(FileNetworkTask::FileIOError, tr("Failed to create folders"));
-        emit finished(false);
+    if (finished_ || canceled_) {
         return;
     }
 
-    QString tmpf_path = ::pathJoin(download_tmp_dir, "seaf-XXXXXX");
-    tmp_file_ = new QTemporaryFile(tmpf_path);
-    tmp_file_->setAutoRemove(false);
-    if (!tmp_file_->open()) {
-        setError(FileNetworkTask::FileIOError, tr("Failed to create temporary files"));
-        emit finished(false);
+    QString parent_dir = ::getParentPath(local_path_);
+    if (!::createDirIfNotExists(parent_dir)) {
+        failFileOperation(tr("Failed to create folders"), parent_dir);
+        return;
+    }
+
+    bool target_exists = QFileInfo(local_path_).exists();
+    save_file_ = new QSaveFile(local_path_);
+    // Never fall back to truncating the existing destination file.
+    save_file_->setDirectWriteFallback(false);
+    if (!save_file_->open(QIODevice::WriteOnly)) {
+        failFileOperation(tr("Failed to open file for saving"), save_file_->errorString());
+        return;
+    }
+
+    // Keep new downloads private, as with the previous QTemporaryFile flow.
+    // QSaveFile preserves permissions when replacing an existing file.
+    if (!target_exists &&
+        !save_file_->setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        failFileOperation(tr("Failed to set file permissions"), save_file_->errorString());
     }
 }
 
 void GetFileTask::sendRequest()
 {
+    if (finished_ || canceled_) {
+        return;
+    }
+
     QNetworkRequest request(url_);
     // The download and upload request should skip the global timeout. However
     // a zero timeout won't override the global timeout, so it's set to 10
@@ -667,58 +676,100 @@ void GetFileTask::sendRequest()
 
 void GetFileTask::httpReadyRead()
 {
-    if (canceled_) {
+    if (finished_ || canceled_) {
         return;
     }
     // TODO: read in blocks (e.g 64k) instead of readAll
-    // TODO: check http status code
     QByteArray chunk = reply_->readAll();
+    int code = reply_->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (code / 100 != 2 ||
+        !reply_->attribute(QNetworkRequest::RedirectionTargetAttribute).isNull()) {
+        return;
+    }
+
     if (!chunk.isEmpty()) {
-        if (tmp_file_->write(chunk) <= 0) {
-            setError(FileNetworkTask::FileIOError, tr("Failed to create folders"));
-            emit finished(false);
+        if (save_file_->write(chunk) != chunk.size()) {
+            failFileOperation(tr("Failed to write file to disk"), save_file_->errorString());
         }
     }
 }
 
 void GetFileTask::onHttpRequestFinished()
 {
-    if (canceled_) {
+    if (finished_ || canceled_) {
         return;
     }
-    tmp_file_->close();
 
-    QString parent_dir = ::getParentPath(local_path_);
-    if (!::createDirIfNotExists(parent_dir)) {
-        if (::hasInvalidCharInPath(parent_dir)) {
-            setError(FileNetworkTask::FileIOError, tr("Invalid characters in file path"));
-        } else {
-            setError(FileNetworkTask::FileIOError, tr("Failed to write file to disk"));
+    // A response can fail after its successful HTTP status has been received.
+    int code = reply_->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (code / 100 == 2 && reply_->error() != QNetworkReply::NoError) {
+        qWarning("[Download] Download interrupted for \"%s\": %s.",
+                 toCStr(local_path_), toCStr(reply_->errorString()));
+        setError(FileNetworkTask::ApiRequestError, reply_->errorString());
+        finish(false);
+        return;
+    }
+
+    // Drain any data still buffered before committing the complete download.
+    httpReadyRead();
+    if (finished_) {
+        return;
+    }
+
+    if (code / 100 != 2) {
+        setError(FileNetworkTask::ApiRequestError,
+                 tr("Unexpected HTTP status code: %1").arg(code));
+        http_error_code_ = code;
+        finish(false);
+        return;
+    }
+
+    if (!save_file_->commit()) {
+        failFileOperation(tr("Failed to save downloaded file"), save_file_->errorString());
+        return;
+    }
+
+    finish(true);
+}
+
+void GetFileTask::cancel()
+{
+    if (finished_) {
+        return;
+    }
+    canceled_ = true;
+    setError(FileNetworkTask::TaskCanceled, tr("task cancelled"));
+    finish(false);
+}
+
+void GetFileTask::failFileOperation(const QString& message, const QString& details)
+{
+    qWarning("[Download] %s for \"%s\". Details: %s.",
+             toCStr(message), toCStr(local_path_), toCStr(details));
+    if (::hasInvalidCharInPath(local_path_)) {
+        setError(FileNetworkTask::FileIOError, tr("Invalid characters in file path"));
+    } else {
+        setError(FileNetworkTask::FileIOError, message);
+    }
+    finish(false);
+}
+
+void GetFileTask::finish(bool success)
+{
+    if (finished_) {
+        return;
+    }
+    finished_ = true;
+    if (reply_) {
+        // Aborting emits finished synchronously; preserve the original result.
+        disconnect(reply_, nullptr, this, nullptr);
+        if (reply_->isRunning()) {
+            reply_->abort();
         }
-        emit finished(false);
-        return;
     }
-
-    QFile oldfile(local_path_);
-    if (oldfile.exists() && !oldfile.remove()) {
-        setError(FileNetworkTask::FileIOError, tr("Failed to remove the older version of the downloaded file"));
-        emit finished(false);
-        return;
-    }
-
-    if (!tmp_file_->rename(local_path_)) {
-        if (::hasInvalidCharInPath(local_path_)) {
-            setError(FileNetworkTask::FileIOError, tr("Invalid characters in file path"));
-        } else {
-            setError(FileNetworkTask::FileIOError, tr("Failed to move file"));
-        }
-        emit finished(false);
-        return;
-    }
-
-    delete tmp_file_;
-    tmp_file_ = 0;
-    emit finished(true);
+    delete save_file_;
+    save_file_ = nullptr;
+    emit finished(success);
 }
 
 PostFilesTask::PostFilesTask(const QUrl& url,
